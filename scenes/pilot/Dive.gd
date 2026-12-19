@@ -42,7 +42,7 @@ func step(delta:float, f:Dictionary):
 	noise=maxf(0,noise-3*dt)
 	if f.depth>=500 and once("RAD_SCALE"): event.emit("COIL_PASS")
 	if f.depth>=690: once("VOICE_1")
-	var z := ["field","station","canyon"].find("field" if not f.has("zone") else f.zone)
+	var z := ["field","station","canyon"].find(f.zone)
 	var valid := seen.has("VOICE_1") and z>=0 and z<=count
 	if valid: once(["RAD_A1_ARRIVE","RAD_A2_ARRIVE","RAD_A3_ENTER"][z])
 	if valid and z==1 and f.get("light_distance",INF)<=5 and once("RAD_A2_LIGHT"): event.emit("LURE_OFF")
