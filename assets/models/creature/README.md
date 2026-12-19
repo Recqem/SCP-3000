@@ -1,10 +1,11 @@
 # SCP-3000 — модели
 
-Свой дизайн по описанию из статьи SCP-3000: гигантская мурена, голова около 2,5 м, тело до 10 м в диаметре. По форме ориентир — настоящие гигантские мурены. Единицы — метры, ось +Y вверх, морда смотрит в +Z (в Godot это «перед» модели, `Vector3.MODEL_FRONT`).
+Свой дизайн по описанию из статьи SCP-3000: гигантская мурена, голова около 2,5 м, тело до 10 м в диаметре. По форме ориентир — настоящие гигантские мурены. Кожа болотно-зелёная, как у зелёной мурены. Глаза белые, в активной форме светятся. Единицы — метры, ось +Y вверх, морда смотрит в +Z (в Godot это «перед» модели, `Vector3.MODEL_FRONT`).
 
 Модели доведены в Blender 5.3.1: рельеф кожи (поры, морщины, складки) запечён в карту нормалей, мягкие тени — в цвет. Исходник — `source/scp3000.blend`, все текстуры упакованы внутрь.
 
 ![Голова в воде, рендер Cycles](../../../docs/previews/scp3000_head.jpg)
+![Активная форма: глаза светятся](../../../docs/previews/scp3000_head_active.jpg)
 ![Виток на дне, рендер Cycles](../../../docs/previews/scp3000_coil.jpg)
 ![Тело целиком](../../../docs/previews/scp3000_body_coil.jpg)
 
@@ -34,7 +35,32 @@ func _process(_delta: float) -> void:
 
 Путь к узлу зависит от того, как модель вставлена в сцену; проверьте его в дереве сцены.
 
-**Глаза.** У `Eyes` отдельный материал `SCP3000_Eye`: почти чёрный и глянцевый. Позже заменю его шейдером «темнее темноты»: по канону глаза видно в полной темноте без всякого света.
+**Глаза.** У `Eyes` отдельный материал `SCP3000_Eye`: белый, влажный и слабо светится сам, поэтому глаза видно даже в полной темноте. В активной форме свечение усиливается, а у глаз загораются два источника света, которые подсвечивают морду. Глаза стоят в точках (±0,45; 0,40; 1,80) от начала модели:
+
+```gdscript
+@onready var eyes: MeshInstance3D = $scp3000_head.find_child("Eyes")
+var glows: Array[OmniLight3D] = []
+
+func _ready() -> void:
+	# свой экземпляр материала, чтобы не менять глаза у других копий
+	eyes.set_surface_override_material(0, eyes.get_active_material(0).duplicate())
+	for side in [1.0, -1.0]:
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(0.92, 0.96, 1.0)
+		glow.omni_range = 2.5
+		glow.light_energy = 0.0
+		glow.position = Vector3(0.65 * side, 0.42, 1.85)  # у глаза, снаружи
+		$scp3000_head.add_child(glow)
+		glows.append(glow)
+
+func set_active(active: bool) -> void:
+	var mat := eyes.get_surface_override_material(0) as StandardMaterial3D
+	mat.emission = Color.WHITE
+	var tw := create_tween().set_parallel()
+	tw.tween_property(mat, "emission_energy_multiplier", 8.0 if active else 0.3, 0.6)
+	for glow in glows:
+		tw.tween_property(glow, "light_energy", 2.0 if active else 0.0, 0.6)
+```
 
 **Тело.** `Skeleton3D` с костями через 5 м. Первая кость стоит у шеи, голову ставьте так, чтобы шея совпала с `Bone_00`. Изгиб — поворотами костей (`set_bone_pose_rotation`), например «змейкой» за головой: каждая кость повторяет путь предыдущей. Как именно существо движется — решают механики.
 
@@ -59,6 +85,7 @@ blender -b --factory-startup --python tools/model_gen/blender_finish.py
 
 ```
 blender -b --python tools/model_gen/blender_render.py -- head head.png --volume
+blender -b --python tools/model_gen/blender_render.py -- head head_active.png --volume --active
 blender -b --python tools/model_gen/blender_render.py -- coil coil.png --volume
 ```
 

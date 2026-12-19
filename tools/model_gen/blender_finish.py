@@ -261,12 +261,15 @@ use_normal_map(coil_mat, coil_n_tex)
 for im in (head_ao_img, coil_ao_img):
     bpy.data.images.remove(im)
 
-# глаза — глубже и глянцевее
+# глаза — белые, влажные, слабо светятся сами; в активной форме Godot поднимает свечение
 eye_mat = bpy.data.materials["SCP3000_Eye"]
 eb = next(n for n in eye_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-setin(eb, "Roughness", 0.04)
+setin(eb, "Base Color", (0.80, 0.83, 0.78, 1.0))
+setin(eb, "Roughness", 0.12)
 setin(eb, "Coat Weight", 1.0)
-setin(eb, "Coat Roughness", 0.02)
+setin(eb, "Coat Roughness", 0.03)
+setin(eb, "Emission Color", (1.0, 1.0, 1.0, 1.0))
+setin(eb, "Emission Strength", 0.3)
 
 
 # ---------------------------------------------------------------- экспорт и исходник

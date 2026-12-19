@@ -1,8 +1,9 @@
 """Превью-рендер моделей SCP-3000 в Cycles (без интерфейса):
 
-    blender -b --python tools/model_gen/blender_render.py -- head out.png [--volume] [--hd]
+    blender -b --python tools/model_gen/blender_render.py -- head out.png [--volume] [--active] [--hd]
 
-Кадры: head — голова крупно, coil — виток на дне. Сцену не сохраняет.
+Кадры: head — голова крупно, coil — виток на дне. --active — активная форма: глаза светятся.
+Сцену не сохраняет.
 """
 import math
 import os
@@ -17,6 +18,7 @@ args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 shot = args[0] if args else "head"
 out = args[1] if len(args) > 1 else "/tmp/scp3000_render.png"
 volume = "--volume" in args
+active = "--active" in args
 hd = "--hd" in args
 
 bpy.ops.wm.open_mainfile(filepath=BLEND)
@@ -97,11 +99,27 @@ def water_volume(center, size, density):
     scene.cycles.volume_step_rate = 4.0
 
 
+if active:
+    # активная форма: глаза горят белым и подсвечивают морду
+    eb = next(n for n in bpy.data.materials["SCP3000_Eye"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    eb.inputs["Emission Strength"].default_value = 14.0
+    eyes = bpy.data.objects["Eyes"]
+    for sx in (1.0, -1.0):
+        mesh_pts = [v.co for v in eyes.data.vertices if v.co.x * sx > 0]
+        c = sum(mesh_pts, Vector()) / len(mesh_pts)
+        r = max((v - c).length for v in mesh_pts)
+        lamp = bpy.data.lights.new("eye_glow", "POINT")
+        lamp.energy, lamp.color, lamp.shadow_soft_size = 40.0, (0.92, 0.96, 1.0), 0.05
+        lo = bpy.data.objects.new("eye_glow", lamp)
+        scene.collection.objects.link(lo)
+        lo.location = eyes.matrix_world @ (c + Vector((sx * (r + 0.07), 0.0, 0.0)))
+
 if shot == "head":
     show("SCP3000_Coil", False)
     target = (0.0, -0.9, 0.05)
     camera((3.0, -6.3, 1.1), target, lens=45)
-    add_light("SPOT", (1.6, -4.8, 2.4), target, 900, (1.0, 0.93, 0.84), spot=(math.radians(55), 0.6))
+    # в активной форме прожектор слабее, чтобы было видно свечение глаз
+    add_light("SPOT", (1.6, -4.8, 2.4), target, 350 if active else 900, (1.0, 0.93, 0.84), spot=(math.radians(55), 0.6))
     add_light("AREA", (-3.0, 1.5, 3.5), (0, -1.0, 0), 500, (0.55, 0.82, 0.92), size=3.0)
     add_light("AREA", (2.5, -1.0, -3.0), (0, -1.0, 0), 120, (0.3, 0.55, 0.6), size=4.0)
     if volume:
