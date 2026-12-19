@@ -6,6 +6,7 @@ var movie := VideoStreamPlayer.new()
 var face := TextureRect.new()
 var popup := AcceptDialog.new()
 var motion := CheckButton.new()
+var focused := true
 
 func _ready() -> void:
 	var black := ColorRect.new()
@@ -34,10 +35,19 @@ func _ready() -> void:
 	popup.get_ok_button().text = "Назад"
 	motion.text = "Анимация воды и SCP-3000"
 	motion.button_pressed = true
-	motion.toggled.connect(func(enabled:bool): movie.paused = not enabled)
+	motion.toggled.connect(func(enabled:bool): movie.paused = not enabled or not focused)
 	popup.add_child(motion)
 	resized.connect(layout)
 	layout()
+
+func _notification(what: int) -> void:
+	# Не тратим процессор на декодирование видео, пока приложение свёрнуто.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		focused = false
+		movie.paused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		focused = true
+		movie.paused = not motion.button_pressed
 
 func cover(node: Control) -> void:
 	add_child(node)
