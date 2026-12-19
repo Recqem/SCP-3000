@@ -225,7 +225,7 @@ def build_surface(ring_fn, z_of_s, ns, nthe, uv_rect, upper):
 
 def build_head():
     # --- череп и верхняя челюсть
-    rings, uvs = build_surface(upper_ring, z_of_s_upper, 32, 48, UV_UPPER, upper=True)
+    rings, uvs = build_surface(upper_ring, z_of_s_upper, 30, 48, UV_UPPER, upper=True)
     tip = np.array([0.0, yc(Z_TIP) + 0.02, Z_TIP + 0.05])
     back = np.array([0.0, rings[-1, :, 1].mean(), Z_BACK - 0.02])
     skull = loft(rings, uvs, cap_start=tip, cap_end=back,
@@ -242,14 +242,14 @@ def build_head():
     teeth_upper = Mesh()
     # зубы по краю верхней губы — в самой нижней точке валика; разные, кривые, редкие сзади
     for side in (1.0, -1.0):
-        for z in np.linspace(2.82, 0.80, 9) + rnd.uniform(-0.05, 0.05, 9):
+        for z in np.linspace(2.84, 0.78, 14) + rnd.uniform(-0.03, 0.03, 14):
             ths = np.linspace(np.pi / 2 + 0.02, np.pi / 2 + 0.9, 60) if side > 0 else np.linspace(3 * np.pi / 2 - 0.9, 3 * np.pi / 2 - 0.02, 60)
             xs, ys = upper_ring(np.full_like(ths, z), ths)
             k = int(np.argmin(ys))
             base = np.array([xs[k] - side * 0.015, ys[k] + 0.02, z])
-            ln = (0.09 + 0.13 * smoothstep(1.0, 2.8, z)) * rnd.uniform(0.7, 1.3)
-            teeth_upper.append(tooth(base, jitter_dir((-0.18 * side, -1.0, -0.22)), (0, 0, -1), ln, 0.21 * ln,
-                                     sides=5, bend=rnd.uniform(0.3, 0.6), uv_rect=UV_TEETH))
+            ln = (0.07 + 0.12 * smoothstep(1.0, 2.8, z)) * rnd.uniform(0.7, 1.3)
+            teeth_upper.append(tooth(base, jitter_dir((-0.18 * side, -1.0, -0.22)), (0, 0, -1), ln, 0.2 * ln,
+                                     sides=4, bend=rnd.uniform(0.3, 0.6), uv_rect=UV_TEETH))
     # длинные клыки на нёбе — у мурен они растут по средней линии
     for z, ln in ((2.58, 0.30), (2.28, 0.24), (1.98, 0.18)):
         base = np.array([0.0, yc(z) - fB(z) + fV(z) + 0.02, z])
@@ -260,13 +260,13 @@ def build_head():
         z = 0.42
         base = np.array([xg, yc(z) - fB(z) + fV(z) * 0.9 + 0.02, z])
         teeth_upper.append(tooth(base, jitter_dir((0.0, -1.0, 0.45), 0.1), (0, 0, 1), 0.09, 0.025,
-                                 sides=5, uv_rect=UV_TEETH))
+                                 sides=4, uv_rect=UV_TEETH))
     skull.append(teeth_upper)
 
     # трубчатые ноздри на кончике морды
     for side in (1.0, -1.0):
-        skull.append(_nostril(np.array([side * 0.08, yc(2.88) + 0.11, 2.88]),
-                              np.array([side * 0.45, 0.55, 1.0]), 0.16, 0.036))
+        skull.append(_nostril(np.array([side * 0.07, yc(2.9) + 0.085, 2.9]),
+                              np.array([side * 0.2, 0.75, 0.65]), 0.075, 0.03))
     smooth_normals(skull)
 
     # --- нижняя челюсть (в координатах головы, закрытая)
@@ -280,13 +280,13 @@ def build_head():
     _orient_head(jaw, lambda q: np.stack([np.zeros(len(q)), yc(q[:, 2]) - 0.5 * fJD(q[:, 2]), q[:, 2]], 1))
     teeth_lower = Mesh()
     for side in (1.0, -1.0):
-        for z in np.linspace(2.62, 0.85, 8) + rnd.uniform(-0.05, 0.05, 8):
+        for z in np.linspace(2.64, 0.82, 12) + rnd.uniform(-0.03, 0.03, 12):
             th = np.pi / 2 - 0.22 if side > 0 else 3 * np.pi / 2 + 0.22
             xs, ys = jaw_ring(np.array([z]), np.array([th]))
             base = np.array([xs[0], ys[0] - 0.02, z])
-            ln = (0.08 + 0.11 * smoothstep(1.0, 2.8, z)) * rnd.uniform(0.7, 1.3)
-            teeth_lower.append(tooth(base, jitter_dir((-0.2 * side, 1.0, -0.15)), (0, 0, -1), ln, 0.21 * ln,
-                                     sides=5, bend=rnd.uniform(0.3, 0.6), uv_rect=UV_TEETH))
+            ln = (0.065 + 0.11 * smoothstep(1.0, 2.8, z)) * rnd.uniform(0.7, 1.3)
+            teeth_lower.append(tooth(base, jitter_dir((-0.2 * side, 1.0, -0.15)), (0, 0, -1), ln, 0.2 * ln,
+                                     sides=4, bend=rnd.uniform(0.3, 0.6), uv_rect=UV_TEETH))
         # длинный передний клык нижней челюсти
         z = 2.80
         th = np.pi / 2 - 0.35 if side > 0 else 3 * np.pi / 2 + 0.35
@@ -298,7 +298,7 @@ def build_head():
         xs, ys = jaw_ring(np.array([z]), np.array([0.0]))
         base = np.array([xg, ys[0] - 0.02, z])
         teeth_lower.append(tooth(base, jitter_dir((0.0, 1.0, 0.5), 0.1), (0, 0, 1), 0.08, 0.022,
-                                 sides=5, uv_rect=UV_TEETH))
+                                 sides=4, uv_rect=UV_TEETH))
     jaw.append(teeth_lower)
     smooth_normals(jaw)
     hinge = np.array([0.0, yc(Z_HINGE) - 0.05, Z_HINGE])
