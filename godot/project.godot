@@ -1,0 +1,30 @@
+; Godot 4 project: SCP-3000 head viewer.
+; Tuned for low-end Android (OPPO A38: Helio G85 / Mali-G52 MC2).
+
+config_version=5
+
+[application]
+
+config/name="SCP-3000 Head Viewer"
+run/main_scene="res://scenes/head_viewer.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/directional_shadow/size=1024
