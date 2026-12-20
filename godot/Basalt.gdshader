@@ -1,6 +1,7 @@
 shader_type spatial;
 uniform sampler2D basalt : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D silt : source_color,repeat_enable,filter_linear_mipmap;
+uniform float glow = 0.0;
 varying vec3 wp;
 varying vec3 wn;
 void vertex(){
@@ -18,7 +19,13 @@ void fragment(){
     float top=smoothstep(.12,.94,wn.y+detail.g*.4);
     float strata=sin(wp.y*13.+wp.x*1.5+stone.g*8.+detail.r*2.);
     ALBEDO=stone*vec3(.63,.81,.89)*(.73+.16*strata)+detail*top*.51;
+    // Encrusting sponges and coralline patches on the sheltered sides.
+    float patchy=smoothstep(.55,.7,stone.r+detail.b*.5)*(1.-top);
+    ALBEDO=mix(ALBEDO,vec3(.27,.12,.1)*(.7+.6*detail.g),patchy*.55);
     ROUGHNESS=.66+.28*top;
+    SPECULAR=.3+.25*(1.-top);
+    float spot=step(.93,fract(sin(dot(floor(wp*3.),vec3(12.9,78.2,37.7)))*43758.5));
+    EMISSION=vec3(.05,.75,.6)*spot*glow*(1.-top);
     float bump=stone.g*.032+detail.g*.014+.001*strata;
     vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
     vec3 a=cross(dy,NORMAL),b=cross(NORMAL,dx);

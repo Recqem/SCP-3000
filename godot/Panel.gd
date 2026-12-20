@@ -10,6 +10,17 @@ var joy=-2
 var look=-2
 var depth=-2
 var origin=Vector2(148,556)
+const HOME=Vector2(148,556)
+var ox=0.0
+var oy=0.0
+var comic_font=ThemeDB.fallback_font
+
+func shade(col:Color):
+    draw_rect(Rect2(-ox,-oy,size.x,size.y),col)
+
+func bar(x,y,w,h,amount,col):
+    draw_rect(Rect2(x,y,w,h),Color("06171d"))
+    draw_rect(Rect2(x+1,y+1,(w-2)*clampf(amount,0.,1.),h-2),col)
 
 func label(s,x,y,sz=21,col=Color.WHITE,w=-1,align=HORIZONTAL_ALIGNMENT_LEFT):
     draw_string(font,Vector2(x,y),s,align,w,sz,col)
@@ -34,7 +45,25 @@ func button(key,title,x,y,w,h,on=false):
 func _draw():
     if game==null:return
     controls.clear()
+    # The 1280x720 layout stays centred; extra screen width (20:9 phones) shows more ocean.
+    ox=floorf((size.x-1280)*.5)
+    oy=floorf((size.y-720)*.5)
+    draw_set_transform(Vector2(ox,oy))
     var g=game
+    if g.mode=="comic":
+        shade(Color("071114"))
+        var page=g.comic_pages[g.comic_index]
+        g.comic.draw(self,page,g.comic_time,font)
+        label("%d / %d"%[g.comic_index+1,g.comic_pages.size()],660,660,18,sea)
+        button("skip","Пропустить",820,612,190,64)
+        button("next","Далее  ›",1030,612,190,64,true)
+        return
+    if g.mode=="settings":
+        settings_page()
+        return
+    if g.mode=="note":
+        note_page(g.note_index)
+        return
     if g.mode=="memory":
         memory_page(g.stage-1)
         return
@@ -48,23 +77,37 @@ func _draw():
         var c=g.cabin
         button("home","В меню",1040,22,195,69)
         var e=g.emergency
-        if e.state!="ok":
+        if g.launched:clarity_meter(g,29,104)
+        if e.water>.004:
+            plate(Rect2(1040,104,195,58),dark,Color("4aa0c0"))
+            label("Вода  %d%%"%int(e.water*100),1058,140,21,white)
+            button("pump","Помпа: вкл" if e.pump else "Помпа",1040,170,195,62,e.pump)
+        hints(g)
+        if e.busy() or e.state!="ok":
             var burning=e.state in ["fire","spray"]
+            var title="ПОЖАР   /   Пульт горит" if burning else ("ПРОБОИНА   /   Завари трещину" if e.state in ["crack","weld"] else "ТЕЧЬ   /   Завари обшивку")
             plate(Rect2(268,532,744,62),dark,warm)
-            center("ПОЖАР   /   Пульт горит" if burning else "ПРОБОИНА   /   Завари трещину",573,25,warm)
-            if e.state in ["spray","weld"]:
+            center(title,573,25,warm)
+            if e.busy():
                 plate(Rect2(340,628,600,20),dark,sea)
                 draw_rect(Rect2(342,630,596*e.progress,16),sea)
             else:
                 button("service","Огнетушитель" if burning else "Сварочный аппарат",437,609,406,81,true)
             return
-        button("service","Тренировка",281,612,240,76)
+        if e.open_leaks()>0:
+            plate(Rect2(268,452,744,56),dark,Color("4aa0c0"))
+            center("ТЕЧЬ ×%d   /   вода прибывает — завари пробоины"%e.open_leaks(),489,23,Color("bfe8ff"))
+            button("service","Сварочный аппарат",281,612,240,76,true)
+        else:
+            button("service","Тренировка",281,612,240,76)
         button("helm","К управлению",982,612,258,76,true)
         button("torch","Фонарь",789,612,177,76,c.lantern.visible)
-        draw_circle(origin,89,Color("06181cb5"))
-        draw_arc(origin,89,0,TAU,56,Color("86c6beae"),2,true)
-        draw_circle(origin+g.stick*69,33,Color("bde7e0b8"))
-        label("ШАГ",122,681,18,sea)
+        stick_ring(g,"ШАГ")
+        if c.focus!=null:
+            var spot=c.camera.unproject_position(c.to_global(c.focus[2]))-Vector2(ox,oy)
+            draw_arc(spot,30,0,TAU,40,warm,3,true)
+            controls["use"]=Rect2(spot-Vector2(48,48),Vector2(96,96))
+            button("use","◉  "+c.focus[1],516,520,254,68,true)
         if c.facing_screen():
             button("frame","Кадр %d / 3    ›"%(c.film_index+1),516,612,254,76)
         elif c.camera.position.z<1.68:
@@ -73,14 +116,14 @@ func _draw():
                 var point=c.camera.unproject_position(c.paper.global_position)
                 if point.distance_to(origin)>218:
                     controls["sheet"]=Rect2(point-Vector2(75,49),Vector2(150,98))
-        if c.clock<9:
+        if c.clock<9 and not g.launched:
             plate(Rect2(511,28,505,57),dark,sea)
             label("Слева — шаг. Справа — обзор. Архив сзади.",524,64,20,white)
         elif c.camera.position.z>=1.68 and not c.facing_screen():
             label("Корма   /   Архив на задней стене",606,62,21,white)
         return
     if g.mode=="decision":
-        draw_rect(Rect2(0,0,1280,720),Color("020d12ee"))
+        shade(Color("020d12ee"))
         center("ПРИЧАЛ   /   СЕАНС 07",150,38,warm)
         center("Оператор Фонда просит передать архив по закрытому каналу.",246,26,white)
         center("Ира ждёт на общей частоте. До открытия шлюза хватит одной передачи.",295,24,sea)
@@ -89,19 +132,26 @@ func _draw():
         button("erase","Отдать архив Фонду",199,435,415,82)
         if g.read_paper:button("send","Выйти в общий эфир",660,435,415,82,true)
         else:button("recover","Прочесть записку",660,435,415,82,true)
+        center("Найдено записок: %d из 4"%g.found.size(),395,20,sea)
+        if g.found.size()==4:
+            button("truth","Назвать оба имени",429,530,422,72,true)
+            button("home","В меню",1010,630,220,62)
         return
     if g.mode!="game":
-        draw_rect(Rect2(0,0,1280,720),Color(0.01,0.04,0.06,0.02 if g.mode=="intro" else 0.76))
+        shade(Color(0.01,0.04,0.06,0.02 if g.mode=="intro" else 0.76))
         if g.mode in ["intro","pause"]:
             button("exposure",["Свет • тёмный","Свет • средний","Свет • яркий"][g.exposure],37,35,237,60)
+            button("settings","Настройки",290,35,200,60)
         if g.mode=="intro":
             neon(g.elapsed)
             center("С Е Д Ь М О Й     С П У С К",188,17,sea)
             center("Ты — D-714. Фонд приказал забрать три записи у буёв и вернуться.",563,21,white)
             button("start","ПОГРУЗИТЬСЯ",484,595,312,70,true)
             button("viewer","Осмотреть модель",846,595,280,70)
-            button("quality","Графика: эконом" if g.low else "Графика: полная",154,595,280,70)
+            button("quality","Графика: "+g.settings.QUALITY_NAMES[g.quality].to_lower(),154,595,280,70)
             button("sound","Без звука" if g.mute else "Звук",1080,35,152,60)
+            if g.endings_seen.size()>0:
+                center("Открыто концовок: %d из 4"%g.endings_seen.size(),690,18,sea)
             return
         elif g.mode=="pause":
             center("ПАУЗА",105,58,white)
@@ -109,34 +159,41 @@ func _draw():
             center("«Курс» ведёт к следующей цели. Считывай записи в радиусе 8 м.",203,23,sea)
             center("Остановись и погаси свет, если существо близко.",245,22,warm)
             for i in range(g.stage):
-                center(g.LOGS[i],310+i*42,21,white)
+                center(g.mind.garble(g.LOGS[i],i),310+i*42,21,white)
+            if g.found.size()>0:
+                center("Записки: %d из 4"%g.found.size(),428,19,sea)
             button("pause","Продолжить",475,456,330,70,true)
             button("start","Начать заново",475,546,330,66)
         else:
-            center("ШЛЮЗ ОТКРЫТ" if g.mode=="won" else "СВЯЗЬ ПОТЕРЯНА",206,54,white)
+            center(g.end_title if g.end_title!="" else ("ШЛЮЗ ОТКРЫТ" if g.mode=="won" else "СВЯЗЬ ПОТЕРЯНА"),206,54,white)
             center("Записи     %d / 3       ·       Время     %d с"%[g.stage,int(g.elapsed)],272,24,sea)
             draw_multiline_string(font,Vector2(126,348),g.end_text,HORIZONTAL_ALIGNMENT_CENTER,1028,25)
             button("start","Погрузиться снова",466,489,348,76,true)
         button("home","В главное меню",475,630,330,65)
         button("sound","Без звука" if g.mute else "Звук",1080,35,152,60)
-        button("quality","Графика: эконом" if g.low else "Графика: полная",804,35,255,60)
+        button("quality","Графика: "+g.settings.QUALITY_NAMES[g.quality].to_lower(),804,35,255,60)
         return
     if g.view==0:
         for x in [0,1280]:
             var side=1 if x==0 else -1
             draw_polyline(PackedVector2Array([Vector2(x+side*230,0),Vector2(x+side*60,114),Vector2(x,280),Vector2(x,451),Vector2(x+side*55,648),Vector2(x+side*274,720)]),Color("0a1b20"),30,true)
     if g.flash>0:
-        draw_rect(Rect2(0,0,1280,720),Color(.85,.32,.11,g.flash*.23))
+        shade(Color(.85,.32,.11,g.flash*.23))
     plate(Rect2(34,23,361,87),dark,Color("385c64"))
     label("O₂   %02d:%02d   ·   Корпус   %d/3"%[int(g.oxygen/60),int(g.oxygen)%60,g.strength],53,59,23,warm if g.oxygen<45 or g.strength==1 else white)
-    label("%d м    /    %.1f м/с    /    Записи   %d/3"%[roundi(924-g.craft.position.y),g.velocity.length(),g.stage],53,90,19,sea)
+    var depth_shown=924-g.craft.position.y
+    if g.mind.unease()>.6 and int(g.elapsed*.7)%5==0:depth_shown+=37*sin(g.elapsed)
+    label("%d м    /    %.1f м/с    /    Записи   %d/3"%[roundi(depth_shown),g.velocity.length(),g.stage],53,90,19,sea)
+    clarity_meter(g,34,116)
+    if g.emergency.water>.004 or g.emergency.open_leaks()>0:
+        label("ТЕЧЬ ×%d   вода %d%%"%[g.emergency.open_leaks(),int(g.emergency.water*100)],53,166,19,Color("bfe8ff"))
     var goal:Vector3=g.WAY[g.stage]
     var dist=g.craft.position.distance_to(goal)
     var local=g.cam.to_local(goal)
     var angle=atan2(local.x,-local.z)
     var course="←  " if angle<-.2 else ("  →" if angle>.2 else "")
     plate(Rect2(443,24,394,60),dark,Color("385c64"))
-    center(course+"   "+g.CALLS[g.stage]+"    /    %d м"%roundi(dist),63,24,warm)
+    center(course+"   "+g.mind.garble(g.CALLS[g.stage],7)+"    /    %d м"%roundi(dist),63,24,warm)
     if local.z< -0.2:
         var pt=g.cam.unproject_position(goal)
         pt.x=clampf(pt.x,68,1212)
@@ -155,6 +212,14 @@ func _draw():
     if g.message_time>0:
         plate(Rect2(150,126,980,49),dark,Color("335961"))
         center(g.message,158,21,white)
+    for i in g.ocean.notes:
+        if g.found.has(i):continue
+        var at=g.ocean.notes[i].position
+        var near=g.craft.position.distance_to(at)
+        if near<16 and g.cam.to_local(at).z<-.5:
+            var pt=g.cam.unproject_position(at)-Vector2(ox,oy)
+            draw_circle(pt,7,Color(1,.7,.35,.7))
+            label("КАПСУЛА  %d м"%roundi(near),pt.x-52,pt.y-16,17,warm)
     if g.craft.position.distance_to(g.WAY[3])<=13:
         center("ЗОНА ПРИЧАЛА",212,18,sea)
     elif g.beast.position.distance_to(g.craft.position)<19:
@@ -163,18 +228,17 @@ func _draw():
         var t=(4-g.sonar)/1.6
         draw_arc(Vector2(640,360),maxf(1,t*732),0,TAU,100,Color(.55,1,.97,.55*(1-t)),3,true)
     button("pause","Ⅱ",1162,25,80,65)
-    button("cabin","ПОЖАР" if g.emergency.state=="fire" else "Рубка",850,25,139,65,g.emergency.state!="ok")
+    var alarm=g.emergency.state!="ok" or g.emergency.open_leaks()>0
+    button("cabin","ПОЖАР" if g.emergency.state=="fire" else ("ТЕЧЬ" if g.emergency.open_leaks()>0 else "Рубка"),850,25,139,65,alarm)
     button("cam","Камера",999,25,148,65)
-    draw_circle(origin,89,Color("05171a9c"))
-    draw_arc(origin,89,0,TAU,64,Color("a3d4ce99"),2,true)
-    draw_circle(origin+g.stick*69,34,Color("b4e1df9c"))
-    label("ХОД",125,681,18,sea)
+    stick_ring(g,"ХОД")
     button("up","↑",275,497,76,75,g.dive_axis==1)
     button("down","↓",275,583,76,75,g.dive_axis==-1)
     button("guide","Курс",755,604,136,78,g.auto_helm)
     button("lamp","Свет",906,604,136,78,g.lamp)
     button("ping","Сонар" if g.sonar<=0 else "%.1f с"%g.sonar,1057,604,181,78,g.sonar<=0 and dist<=8)
     radar()
+    hints(g)
 
 func radar():
     var pos=Vector2(625,601)
@@ -183,13 +247,15 @@ func radar():
         draw_arc(pos,r,0,TAU,64,Color("619c9d96"),1.6,true)
     draw_line(pos,pos+Vector2.UP*76,sea,1)
     draw_circle(pos,4,white)
-    for i in 2:
+    for i in 3:
         if i==1 and game.echo_time<=0:continue
-        var point=game.craft.to_local(game.WAY[game.stage] if i==0 else game.echo)
+        if i==2 and game.mind.false_echo_time<=0:continue
+        var point=game.craft.to_local([game.WAY[game.stage],game.echo,game.mind.false_echo][i])
         var p=Vector2(point.x,point.z).limit_length(38)
         draw_circle(pos+p*2,5 if i==0 else 7,warm if i==0 else sea)
 
 func release_all():
+    origin=HOME
     joy=-2
     depth=-2
     look=-2
@@ -197,9 +263,11 @@ func release_all():
     game.dive_axis=0
 
 func touch(id,p,pressed):
+    p-=Vector2(ox,oy)
     if not pressed:
         if id==joy:
             joy=-2
+            origin=HOME
             game.stick=Vector2.ZERO
         if id==depth:
             depth=-2
@@ -214,14 +282,21 @@ func touch(id,p,pressed):
             else:
                 game.action("paper" if k=="sheet" else k)
             return
-    if game.mode=="cabin" and game.emergency.state!="ok":return
+    if game.mode=="comic":
+        game.action("next")
+        return
+    if game.mode=="cabin" and game.emergency.busy():return
     if game.mode not in ["game","cabin"]:return
-    if p.distance_to(origin)<119:
+    # Floating stick: anywhere in the lower-left quarter, centred under the thumb.
+    if p.distance_to(HOME)<119 or (p.x<430 and p.y>330 and p.x>-ox):
         joy=id
+        origin=p if p.distance_to(HOME)>=60 else HOME
         game.stick=((p-origin)/69).limit_length()
     else:look=id
 
 func drag(id,p,delta):
+    p-=Vector2(ox,oy)
+    delta*=game.settings.sensitivity
     if id==joy:
         game.stick=((p-origin)/69).limit_length()
     if id==look:
@@ -243,7 +318,13 @@ func _input(e):
         if game.mode=="cabin" and e.keycode in [KEY_F,KEY_R]:
             game.action("torch" if e.keycode==KEY_F else "frame")
             return
-        var keys={KEY_ENTER:"resume",KEY_T:"service",KEY_B:"cabin",KEY_N:"paper",KEY_F:"lamp",KEY_C:"cam",KEY_SPACE:"ping",KEY_P:"pause",KEY_ESCAPE:"pause",KEY_G:"guide"}
+        if game.mode=="cabin" and e.keycode==KEY_U:
+            game.action("use")
+            return
+        if game.mode=="comic" and e.keycode in [KEY_ENTER,KEY_SPACE]:
+            game.action("next")
+            return
+        var keys={KEY_ENTER:"resume",KEY_T:"service",KEY_B:"cabin",KEY_N:"paper",KEY_F:"lamp",KEY_C:"cam",KEY_SPACE:"ping",KEY_P:"pause",KEY_ESCAPE:"pause",KEY_G:"guide",KEY_O:"settings"}
         if keys.has(e.keycode):game.action(keys[e.keycode])
         if e.keycode==KEY_ENTER and game.mode in ["intro","lost","won"]:game.start()
 
@@ -270,7 +351,7 @@ func neon(t):
         draw_polyline(pts,Color(.45,1.0,.99,glow),2.6,true)
 
 func letter():
-    draw_rect(Rect2(0,0,1280,720),Color("030709cc"))
+    shade(Color("030709cc"))
     var ink=Color("33291f")
     plate(Rect2(183,42,914,636),Color("e4d3ad"),Color("aa9065"),4)
     label("ФОНД   /   БТ-07     •     ЛИЧНЫЕ ВЕЩИ",240,106,21,ink)
@@ -299,7 +380,7 @@ const LINES=[
     ["За стеклом открывается зелёный глаз.","С катушки звучит мой собственный голос.","","«Я обещал Ире вернуться. Если отдам","записи Фонду, меня снова отправят вниз.","Код общего канала я оставил на листке","под пультом. Пусть услышит весь причал»."]
 ]
 func memory_page(i):
-    draw_rect(Rect2(0,0,1280,720),Color("061316"))
+    shade(Color("061316"))
     draw_texture_rect_region(ART,Rect2(53,24,336,672),Rect2(512*i+3,0,506,1024))
     label("БТ–07     /     ЗАПИСЬ  0%d   ИЗ   03"%(i+1),455,86,21,sea)
     label(TITLES[i],451,164,46,white)
@@ -309,3 +390,68 @@ func memory_page(i):
     label("Тихий приём" if game.silent else "Импульс сонара",455,627,21,sea)
     label("+15 с кислорода  •  лимит 240 с",455,662,18,warm)
     button("resume","Продолжить",912,601,289,74,true)
+
+
+func stick_ring(g,title):
+    draw_circle(origin,89,Color("05171a9c"))
+    draw_arc(origin,89,0,TAU,64,Color("a3d4ce99"),2,true)
+    draw_circle(origin+g.stick*69,34,Color("b4e1df9c"))
+    label(title,origin.x-23,origin.y+125,18,sea)
+
+func clarity_meter(g,x,y):
+    var c=g.mind.clarity
+    plate(Rect2(x,y,232,40),dark,Color("385c64"))
+    label("Ясность",x+14,y+27,17,sea if c>.4 else warm)
+    bar(x+96,y+14,122,12,c,Color(.5,.95,.85).lerp(Color(1,.55,.3),1.-c))
+
+# Radio subtitles and inner voice; shown over every in-dive screen.
+func hints(g):
+    if g.radio_time>0 and g.settings.subtitles:
+        var line:String=g.radio_msg[1]
+        var shown=line.substr(0,int(g.radio_age*38))
+        var who:String=g.radio_msg[0]
+        plate(Rect2(300,250 if g.mode=="cabin" else 438,680,86),Color("04121acc"),Color("7dffb0") if g.radio_msg[2] else Color("c67f6a"),10)
+        var y0=278 if g.mode=="cabin" else 466
+        label("РАЦИЯ  •  "+who,320,y0,17,Color("7dffb0") if g.radio_msg[2] else Color("ffb29a"))
+        draw_multiline_string(font,Vector2(320,y0+26),shown,HORIZONTAL_ALIGNMENT_LEFT,640,20,-1,white)
+    if g.thought_time>0:
+        var a=clampf(g.thought_time,0.,1.)*clampf((6.-g.thought_time)*1.5,0.,1.)
+        center("«"+g.thought+"»",222 if g.mode=="game" else 200,21,Color(.85,.92,1.,a*.9))
+
+func note_page(i):
+    shade(Color("030709dd"))
+    var story=game.Story
+    var n=story.NOTES[i]
+    var ink=Color("2b241c")
+    plate(Rect2(183,42,914,636),Color("dccfae") if i!=2 else Color("cfd3c4"),Color("8f7b58"),4)
+    label(n.from,240,98,18,Color("6a5a44"))
+    label(n.title,240,150,34,ink)
+    draw_line(Vector2(240,170),Vector2(1040,170),ink,2)
+    for j in n.lines.size():
+        label(game.mind.garble(n.lines[j],j+i*10),240,222+40*j,23,ink)
+    label("Записка %d из 4"%(i+1),240,640,19,Color("6a5a44"))
+    button("resume","Продолжить",835,592,220,66,true)
+
+func settings_page():
+    shade(Color("041014f2"))
+    var s=game.settings
+    center("НАСТРОЙКИ",96,40,white)
+    var rows=[
+        ["quality","Качество графики",s.QUALITY_NAMES[s.quality]],
+        ["fps","Ограничение кадров","%d FPS"%s.fps],
+        ["sens","Чувствительность обзора","%.1f"%s.sensitivity],
+        ["vol","Громкость","%d%%"%int(s.volume*100)],
+        ["vibrate","Вибрация",("вкл" if s.vibrate else "выкл")],
+        ["subtitles","Субтитры рации",("вкл" if s.subtitles else "выкл")]]
+    for i in rows.size():
+        var y=140+i*78
+        plate(Rect2(240,y,800,66),dark,Color("385c64"))
+        label(rows[i][1],270,y+42,23,white)
+        label(rows[i][2],690,y+42,23,warm)
+        if rows[i][0] in ["sens","vol"]:
+            button(rows[i][0]+"_down","−",840,y+6,80,54)
+            button(rows[i][0]+"_up","+",940,y+6,80,54)
+        else:
+            button(rows[i][0],"Сменить",860,y+6,160,54)
+    center("Низкое качество: 62% разрешения 3D, без теней и свечения, меньше частиц и водорослей.",630,18,sea)
+    button("back","Готово",530,650,220,60,true)

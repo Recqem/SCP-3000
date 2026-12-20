@@ -11,6 +11,9 @@ uniform float alert;
 uniform float gape = 0.0;
 uniform float joint_angle = 0.0;
 uniform float sprint = 0.0;
+uniform float lid = 0.0;
+uniform vec2 gaze = vec2(0.0);
+uniform float breath = 0.5;
 varying vec3 local;
 void vertex(){
  vec3 p=VERTEX;
@@ -20,6 +23,10 @@ void vertex(){
  mat2 rot=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
  p.xy=rot*(p.xy+vec2(0.32,0.0))-vec2(0.32,0.0);
  NORMAL.xy=rot*NORMAL.xy;
+ // Throat and gill pouch swell slowly with breathing.
+ float throat=smoothstep(-.36,-.27,p.x)*(1.-smoothstep(-.2,-.1,p.x));
+ p.z*=1.+.045*breath*throat;
+ p.y-=.012*breath*throat*step(p.y,0.);
  float u=max(0.0,p.x+0.62);
  float wave=clock*1.9-u*2.4;
  float amp=0.032+0.10*u;
@@ -59,12 +66,23 @@ void fragment(){
  float rim=0.64+0.26*cos(wrinkle*15.5)+0.1*sin(theta*21.0+wrinkle*3.0);
  float disc=(1.0-smoothstep(0.55,0.86,wrinkle))*side_mask;
  float pool=exp(-0.33*r*r)*side_mask;
- float spark=exp(-4.0*r*r)*smoothstep(0.045,0.15,r)*side_mask;
+ vec2 qs=q-gaze*vec2(.28,.22);
+ float rs=length(qs);
+ float spark=exp(-4.0*rs*rs)*smoothstep(0.045,0.15,rs)*side_mask;
+ // Eyelids close from above and below; a fold marks the lid edge.
+ float open=(1.-lid)*1.02;
+ float socket=(1.-smoothstep(.95,1.25,r))*side_mask;
+ float covered=smoothstep(open-.06,open+.03,abs(q.y))*socket*smoothstep(0.,.08,lid);
+ float fold=(1.-smoothstep(.0,.07,abs(abs(q.y)-open)))*socket*step(.02,lid);
  float beat=0.94+0.06*sin(clock*1.7);
  float awake=smoothstep(.17,.95,alert);
  float ridge=1.-smoothstep(.001,.003,abs(local.y-.123+.48*(local.x+.43)+.002*sin(143.*local.x)));
  float scar=ridge*smoothstep(-.437,-.413,local.x)*(1.-smoothstep(-.36,-.31,local.x))*side_mask;
+ disc*=1.-covered;
+ pool*=1.-.9*covered;
+ spark*=1.-covered;
  ALBEDO=(skin*vec3(.43,.71,.59)+scar*vec3(.19,.17,.13))*(1.0-disc);
+ ALBEDO*=1.-.55*fold;
  float folds=exp(-.09*r*r)*side_mask*(.5+.5*cos(wrinkle*11.+sin(theta*5.)*.66));
  ALBEDO*=1.-.29*folds;
  float wet=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),3.);
@@ -72,6 +90,12 @@ void fragment(){
  RIM=.38*wet;
  RIM_TINT=.74;
  EMISSION+=(.46+.82*alert)*beat*(vec3(0.01,0.83,0.59)*awake*pool*rim*(0.72+skin.g)+mix(vec3(.38,.49,.51),vec3(.035,.82,.57),awake)*disc+vec3(1.0,1.0,1.0)*spark);
+ // Lateral line: a travelling ripple of faint photophores along both flanks.
+ float lateral=(1.-smoothstep(.004,.011,abs(local.y-.035+.018*local.x)))*smoothstep(-.25,.35,local.x)*smoothstep(.06,.1,abs(local.z));
+ float dots=smoothstep(.55,.8,fract(local.x*26.));
+ EMISSION+=vec3(.02,.55,.42)*lateral*dots*(.12+.7*alert)*(.55+.45*sin(clock*3.-local.x*22.));
+ SPECULAR=.62;
+ BACKLIGHT=vec3(.05,.12,.09)*(1.-disc);
  ROUGHNESS=mix(clamp(rough*.7,.27,.74),.12,disc);
  NORMAL_MAP=texture(bumps,UV).rgb;
  NORMAL_MAP_DEPTH=1.27-disc+.3*folds;

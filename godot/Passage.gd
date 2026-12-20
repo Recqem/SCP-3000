@@ -6,16 +6,20 @@ var aim=Vector2.ZERO
 var wait_time=0.0
 var trail=PackedVector3Array()
 var spine=PackedVector3Array()
+var posed=PackedVector3Array()
 var box=Rect2(-34,-53,68,80)
 
-func build(ocean):
+# margin: clearance around obstacles (creature 3.15 m, bathyscaphe autopilot 1.6 m).
+func build(ocean,margin=3.15,tower=5.55):
     for item in ocean.blockers:
         var c=item[0]
         var r=7.7 if item[1]>6 else (5.3 if item[1]>2 else .8)
-        zones.append([Vector2(c.x,c.z),r+3.15])
+        zones.append([Vector2(c.x,c.z),r+margin])
     for base in ocean.towers:
         for x in [-3,0,3]:
-            zones.append([Vector2(base.x+x,base.z+.45),5.55])
+            zones.append([Vector2(base.x+x,base.z+.45),tower])
+    for z in ocean.zones:
+        zones.append([z[0],z[1]+margin-3.15*.5])
     grid.region=Rect2i(-34,-53,69,81)
     grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
     grid.update()
@@ -64,13 +68,14 @@ func waypoint(p:Vector2,target:Vector2,dt):
                 break
     return aim
 
-func seed_path(head):
+# The body is laid out straight behind the head, opposite to its heading.
+func seed_path(head,heading=Vector3.RIGHT):
     trail.clear()
-    for i in 85:trail.append(head-Vector3.RIGHT*i*.5)
+    for i in 85:trail.append(head-heading*i*.5)
     spine.resize(40)
     wait_time=0
 
-func pose(model,head,mat):
+func pose(model,head,mat,look=Vector2.ZERO):
     if head.distance_to(trail[0])>=.5:
         trail.insert(0,head)
         trail.resize(85)
@@ -84,5 +89,5 @@ func pose(model,head,mat):
             prev=trail[idx]
             idx+=1
         spine[i]=inv*prev.move_toward(trail[idx],float(i)-d)
-    model.get_node("SerpentRig").articulate(spine,mat)
+    posed=model.get_node("SerpentRig").articulate(spine,mat,look)
     mat.set_shader_parameter("follow_path",true)

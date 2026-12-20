@@ -18,6 +18,11 @@ uniform bool shaft=false;
 uniform vec3 lamp_origin;
 uniform vec3 lamp_axis;
 uniform float pulse=1.0;
+uniform int beam_steps=9;
+uniform float unease=0.0;
+uniform vec3 ghost_a;
+uniform vec3 ghost_b;
+uniform float ghost_pulse=0.0;
 float scatter_eye(vec3 delta,vec3 ray,float distance_limit){
     float front=dot(delta,ray);
     vec3 side=delta-ray*front;
@@ -61,13 +66,19 @@ void fragment(){
     float path = max(dist-(chase?5.0:0.0),0.0);
     vec3 transmission = exp(-density*path*vec3(1.55,1.0,0.96));
     vec3 scene = texture(frame_tex,uv).rgb;
+    if(unease>.04){
+        // Fraying perception: colour fringes that breathe slowly.
+        vec2 fringe=(uv-.5)*(.004+.006*sin(seconds*.7))*unease;
+        scene.r=texture(frame_tex,uv+fringe).r;
+        scene.b=texture(frame_tex,uv-fringe).b;
+    }
     vec3 col = scene*transmission+water*(1.0-transmission);
     if(illuminated){
         // Integrate scattered light only as far as the first visible surface.
         vec3 offset = origin-source_pos;
         float a = max(0.0,-dot(offset,ray));
         float span = clamp(dist-a,0.0,29.0);
-        int steps = economy ? 4 : 9;
+        int steps = economy ? min(beam_steps,4) : beam_steps;
         float stride = span/float(steps);
         float beam = 0.0;
         for(int i=0;i<9;i++){
@@ -97,6 +108,11 @@ void fragment(){
     float fog_glow=aura*pulse*(.58+.81*mist);
     col+=mix(vec3(.005,.71,.74),vec3(.014,.96,.62),smoothstep(.36,.99,pulse))*fog_glow;
     col+=vec3(.021,.092,.081)*fog_glow*fog_glow;
+    if(ghost_pulse>.001){
+        // Phantom eyes exist only in the haze: no geometry, nothing to touch.
+        float phantom=(scatter_eye(ghost_a-origin,ray,200.)+scatter_eye(ghost_b-origin,ray,200.))*ghost_pulse*(.5+.8*mist);
+        col+=vec3(.05,.62,.55)*phantom;
+    }
     col*=vec3(.87,1.,.97);
     col+=vec3(.0,.007,.005)*(1.-smoothstep(.0,.12,col.g));
     if(!economy){
@@ -104,11 +120,14 @@ void fragment(){
         col+=(grit-.5)*(.014+.037*col.g);
     }
     vec2 edge = uv*2.0-1.0;
+    float grey=dot(col,vec3(.3,.59,.11));
+    col=mix(col,vec3(grey)*vec3(.8,1.,.96),unease*.45);
     // Lift near-black detail without blowing out the lamps or eyes.
     vec3 dark=max(col,vec3(.0));
     vec3 lifted=pow(dark,vec3(.84))*exposure_gain;
     col=lifted/(vec3(1.)+.24*lifted);
-    col *= 1.0-0.26*smoothstep(0.35,1.95,dot(edge,edge));
+    float breathe=.26+unease*(.22+.08*sin(seconds*1.1));
+    col *= 1.0-breathe*smoothstep(0.35-.25*unease,1.95,dot(edge,edge));
     ALBEDO = col;
     ALPHA = 1.0;
 }

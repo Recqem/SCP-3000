@@ -33,6 +33,7 @@ func sign_text(msg,x,y,z,size,color):
 
 func build(world):
     o=world
+    o.outdoor=false
     position=Vector3(0,300,0)
     add_child(camera)
     camera.fov=70
@@ -108,12 +109,19 @@ func build(world):
         box(-.55,-.49-i*.031,-1.133,.335-.035*(i%3),.008,.007,black)
     box(-.54,-.344,-1.126,.17,.05,.017,brass)
     aft()
+    controls()
+    o.outdoor=false
     reset_walk()
     visible=false
 
 func refresh(g,dt):
     clock+=dt
     walk(g,dt)
+    sense()
+    lamp_lever.rotation.x=-.55 if g.lamp else .55
+    pump_wheel.rotation.z+=dt*(4. if g.emergency.pump else 0.)
+    sonar_cap.material_override=o.material(Color("ff4a2a") if g.sonar<=0 else Color("5a1a10"),g.sonar<=0)
+    radio_lamp.visible=g.radio_time>0 and int(clock*4)%2==0
     var damage=(3-g.strength)/2.0
     bulb.light_color=Color("ffad70").lerp(Color("ff3614"),damage)
     bulb.light_energy=2.45+.08*sin(clock*5)+damage*.95*sin(clock*4)
@@ -238,7 +246,7 @@ func allowed(p):
 
 func walk(g,dt):
     var axes=g.stick+Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
-    var desired=axes.limit_length().rotated(-heading)*1.84
+    var desired=axes.limit_length().rotated(-heading)*1.84*(1.-.5*g.emergency.water)
     pace=pace.move_toward(desired,dt*9.)
     var flat=Vector2(camera.position.x,camera.position.z)
     var start=flat
@@ -263,3 +271,68 @@ func walk(g,dt):
 
 func facing_screen():
     return camera.position.z>1.7 and -camera.basis.z.z>.51
+
+
+# ---------------------------------------------------------------- interactive devices
+var devices=[]          # [key, label, position]
+var focus=null
+var lamp_lever
+var pump_wheel
+var sonar_cap
+var radio_lamp
+
+func device(key,label,at):
+    devices.append([key,label,at])
+
+func controls():
+    # Searchlight switch
+    box(-.18,-.47,-1.175,.16,.2,.05,black)
+    sign_text("ПРОЖЕКТОР",-.18,-.33,-1.15,.03,cream)
+    lamp_lever=Node3D.new()
+    add_child(lamp_lever)
+    lamp_lever.position=Vector3(-.18,-.47,-1.15)
+    o.box(lamp_lever,Vector3(0,.06,0),Vector3(.025,.12,.025),brass)
+    o.box(lamp_lever,Vector3(0,.12,0),Vector3(.05,.04,.05),red)
+    device("lamp","Прожектор",Vector3(-.18,-.45,-1.15))
+    # Sonar push button
+    box(.06,-.47,-1.175,.15,.15,.05,black)
+    sonar_cap=o.tube(self,Vector3(.06,-.47,-1.13),.045,.05,Color("ff4a2a"),true)
+    sonar_cap.rotation.x=PI*.5
+    sign_text("СОНАР",.06,-.36,-1.15,.03,cream)
+    device("ping","Сонар",Vector3(.06,-.47,-1.13))
+    # Radio handset
+    box(-1.02,-.46,-1.2,.26,.2,.12,black)
+    box(-1.02,-.38,-1.13,.22,.05,.06,Color("2b2622"))
+    radio_lamp=box(-.94,-.42,-1.135,.025,.025,.01,Color("7dffb0"),true)
+    sign_text("РАЦИЯ",-1.02,-.31,-1.14,.032,cream)
+    device("radio","Рация",Vector3(-1.02,-.42,-1.13))
+    # Helm
+    device("helm","Сесть за пульт",Vector3(0,-.6,-1.25))
+    # Hatch wheel
+    device("hatch","Люк",Vector3(-.48,.16,-1.87))
+    # Bilge pump wheel on the starboard aft locker
+    box(1.42,-.25,4.06,.34,.34,.05,black)
+    pump_wheel=Node3D.new()
+    add_child(pump_wheel)
+    pump_wheel.position=Vector3(1.42,-.25,4.02)
+    var ring=TorusMesh.new()
+    ring.inner_radius=.1
+    ring.outer_radius=.125
+    o.mesh(pump_wheel,ring,Vector3.ZERO,o.material(red)).rotation.x=PI/2
+    for i in 2:o.box(pump_wheel,Vector3.ZERO,Vector3(.22,.02,.02),red).rotation.z=i*PI/2
+    var plate=sign_text("ПОМПА",1.42,-.02,4.03,.035,cream)
+    plate.rotation.y=PI
+    device("pump","Помпа",Vector3(1.42,-.25,4.02))
+
+# The device the pilot is looking at, if any is within reach.
+func sense():
+    focus=null
+    var view=-camera.basis.z
+    var best=.9
+    for d in devices:
+        var to=d[2]-camera.position
+        if to.length()>1.85:continue
+        var facing=view.dot(to.normalized())
+        if facing>best:
+            best=facing
+            focus=d
