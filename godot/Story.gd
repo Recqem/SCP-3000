@@ -1,8 +1,8 @@
 extends RefCounted
-# Story data for «SCP-3000: Седьмой спуск»: chapters, notes, records, radio traffic,
+# Story data for «SCP-3000: Ты здесь уже был»: chapters, notes, records, radio traffic,
 # inner voice, endings and cutscenes. Painted story art: maps/art_01..10.webp (see Comic.gd).
 
-const TITLE="SCP-3000: Седьмой спуск"
+const TITLE="SCP-3000: Ты здесь уже был"
 const CHAPTERS=["","Глава 1. Приказ","Глава 2. Погружение","Глава 3. Первый контакт","Глава 4. Добыча","Глава 5. Правда","Глава 6. Последний выбор"]
 
 const NOTES=[

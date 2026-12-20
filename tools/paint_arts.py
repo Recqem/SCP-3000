@@ -1,4 +1,4 @@
-"""Paints the story illustrations for «SCP-3000: Седьмой спуск» over staged Godot renders.
+"""Paints the story illustrations for «SCP-3000: Ты здесь уже был» over staged Godot renders.
 
 Raw frames come from godot/tools/art_capture.gd (underwater scenes in the game world) and
 godot/tools/art_figures.gd (scenes with people). This script turns them into dark painterly

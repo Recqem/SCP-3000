@@ -1,5 +1,5 @@
 extends Node3D
-# «SCP-3000: Седьмой спуск» — mission flow, bathyscaphe, cameras and story.
+# «SCP-3000: Ты здесь уже был» — mission flow, bathyscaphe, cameras and story.
 # Chapters: 1 Приказ (prologue) · 2 Погружение (reach the abandoned station) · 3 Первый контакт
 # (find the sleeping creature by sonar) · 4 Добыча (scan, deploy the manipulator, fill three Y-909
 # tanks) · 5 Правда · 6 Последний выбор (return, destroy or broadcast the truth).

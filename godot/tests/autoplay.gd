@@ -1,5 +1,5 @@
 extends SceneTree
-# Headless playthrough of «Седьмой спуск», driven through the same actions as the touch HUD.
+# Headless playthrough of «Ты здесь уже был», driven through the same actions as the touch HUD.
 # godot --headless --fixed-fps 60 --script res://tests/autoplay.gd -- <return|destroy|truth|truth_cut|oblivion> [calm] [helm]
 #  calm : keeps SCP-3000 asleep (tests story flow, navigation and the manipulator only)
 #  helm : drives from the console seat (helm mode with the external camera monitor) instead of the outside view
