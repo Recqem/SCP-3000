@@ -1,0 +1,78 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D hide_map : source_color, filter_linear_mipmap;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap;
+uniform sampler2D rough_map : filter_linear_mipmap;
+uniform float clock = 0.0;
+uniform float bend;
+uniform bool follow_path=false;
+uniform vec3 spine[40];
+uniform float alert;
+uniform float gape = 0.0;
+uniform float joint_angle = 0.0;
+uniform float sprint = 0.0;
+varying vec3 local;
+void vertex(){
+ vec3 p=VERTEX;
+ local=p;
+ float mask=(1.0-smoothstep(-0.375,-0.26,p.x))*(1.0-smoothstep(-0.048,0.007,p.y));
+ float a=mask*(follow_path?joint_angle:(-0.58+gape*0.66));
+ mat2 rot=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+ p.xy=rot*(p.xy+vec2(0.32,0.0))-vec2(0.32,0.0);
+ NORMAL.xy=rot*NORMAL.xy;
+ float u=max(0.0,p.x+0.62);
+ float wave=clock*1.9-u*2.4;
+ float amp=0.032+0.10*u;
+ p.z+=amp*sin(wave)*(1.0+0.32*sprint);
+ p.y+=0.035*u*sin(wave*0.6);
+ NORMAL.x-=NORMAL.z*(0.10*sin(wave)-2.4*amp*cos(wave))*(1.0+0.32*sprint);
+ float trailing=max(0.0,u-.58);
+ float turn=trailing*.28*bend;
+ p.z+=turn*trailing/(1.0+trailing*.55);
+ NORMAL.x-=NORMAL.z*turn*(2.0+.55*trailing)/pow(1.0+trailing*.55,2.0);
+ p.z*=1.0+.035*sin(clock*2.4)*smoothstep(.28,.7,u)*(1.0-smoothstep(.75,1.4,u));
+ NORMAL=normalize(NORMAL);
+ if(follow_path){
+    float track=clamp((p.x+.8)*8.,0.,37.99);
+    int k=int(track);
+    vec3 center=mix(spine[k],spine[k+1],fract(track));
+    vec3 tangent=spine[min(k+2,39)]-spine[max(k-1,0)];
+    tangent.y=0.;
+    vec3 axis=length(tangent)>.001?normalize(tangent):vec3(1.,0.,0.);
+    mat3 frame=mat3(axis,vec3(0.,1.,0.),cross(axis,vec3(0.,1.,0.)));
+    float offset=local.z+min(amp*.46,.083)*sin(wave)*(1.+.32*sprint);
+    p=center+frame*vec3(0.,p.y,offset);
+    NORMAL=frame*NORMAL;
+    TANGENT=frame*TANGENT;
+    BINORMAL=frame*BINORMAL;
+ }
+ VERTEX=p;
+}
+void fragment(){
+ vec3 skin=texture(hide_map,UV).rgb;
+ float rough=texture(rough_map,UV).g;
+ vec2 q=(local.xy-vec2(-0.460,0.151))/vec2(0.024,0.031);
+ float side_mask=smoothstep(0.094,0.128,abs(local.z));
+ float r=length(q);
+ float theta=atan(q.y,q.x+0.00001);
+ float wrinkle=r+0.036*sin(theta*7.0+r)+0.024*sin(theta*13.0);
+ float rim=0.64+0.26*cos(wrinkle*15.5)+0.1*sin(theta*21.0+wrinkle*3.0);
+ float disc=(1.0-smoothstep(0.55,0.86,wrinkle))*side_mask;
+ float pool=exp(-0.33*r*r)*side_mask;
+ float spark=exp(-4.0*r*r)*smoothstep(0.045,0.15,r)*side_mask;
+ float beat=0.94+0.06*sin(clock*1.7);
+ float awake=smoothstep(.17,.95,alert);
+ float ridge=1.-smoothstep(.001,.003,abs(local.y-.123+.48*(local.x+.43)+.002*sin(143.*local.x)));
+ float scar=ridge*smoothstep(-.437,-.413,local.x)*(1.-smoothstep(-.36,-.31,local.x))*side_mask;
+ ALBEDO=(skin*vec3(.43,.71,.59)+scar*vec3(.19,.17,.13))*(1.0-disc);
+ float folds=exp(-.09*r*r)*side_mask*(.5+.5*cos(wrinkle*11.+sin(theta*5.)*.66));
+ ALBEDO*=1.-.29*folds;
+ float wet=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),3.);
+ EMISSION=vec3(.005,.061,.052)*wet;
+ RIM=.38*wet;
+ RIM_TINT=.74;
+ EMISSION+=(.46+.82*alert)*beat*(vec3(0.01,0.83,0.59)*awake*pool*rim*(0.72+skin.g)+mix(vec3(.38,.49,.51),vec3(.035,.82,.57),awake)*disc+vec3(1.0,1.0,1.0)*spark);
+ ROUGHNESS=mix(clamp(rough*.7,.27,.74),.12,disc);
+ NORMAL_MAP=texture(bumps,UV).rgb;
+ NORMAL_MAP_DEPTH=1.27-disc+.3*folds;
+}

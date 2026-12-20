@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://Head.tscn" id="1_head"]
+[ext_resource type="PackedScene" path="res://Body.tscn" id="2_body"]
+
+[node name="Leviathan" type="Node3D"]
+
+[node name="Head" parent="." instance=ExtResource("1_head")]
+
+[node name="Body" parent="." instance=ExtResource("2_body")]
