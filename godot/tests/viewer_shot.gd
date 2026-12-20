@@ -21,5 +21,11 @@ func _process(dt):
         v.diagram.visible=true
     if f==120:
         root.get_viewport().get_texture().get_image().save_png(out+"/v4_rig.png")
+        v.diagram.visible=false
+        v.action(1)
+        v.get_node("Pivot").rotation=Vector3(.12,PI*.5-.35,0)
+        v.gulp=.35
+    if f==150:
+        root.get_viewport().get_texture().get_image().save_png(out+"/v5_mouth_gulp.png")
         quit()
     return false

@@ -10,12 +10,57 @@ var count=0
 var ink_color=Color("1d1915")
 var wash=Color(.16,.42,.42,.22)
 
+var arts={}
+var grain_tex:Texture2D
+
 func page_length(page:Dictionary)->float:
-    return 5.5 if String(page.art).begins_with("ink:") else 4.0
+    var art=String(page.art)
+    return 5.5 if art.begins_with("ink:") else (6.0 if art.begins_with("art:") else 4.0)
+
+func art_texture(n:int)->Texture2D:
+    if not arts.has(n):arts[n]=load("res://maps/art_%02d.webp"%n)
+    return arts[n]
+
+# Painted illustration across the whole screen: fades in, drifts slowly, film grain on top.
+func full_art(n:int,page:Dictionary,t:float,font:Font):
+    var tex=art_texture(n)
+    var screen=Rect2(-ci.ox,-ci.oy,ci.size.x,ci.size.y)
+    var fade=smoothstep(0.,1.6,t)
+    ci.draw_rect(screen,Color("030608"))
+    if tex:
+        var ts=Vector2(tex.get_size())
+        var aspect=screen.size.x/screen.size.y
+        var src_size=ts if ts.x/ts.y<aspect else Vector2(ts.y*aspect,ts.y)
+        if ts.x/ts.y<aspect:src_size=Vector2(ts.x,ts.x/aspect)
+        var zoom=1.+.07*smoothstep(0.,14.,t)
+        src_size/=zoom
+        var spare=ts-src_size
+        var drift=Vector2(.5+.18*sin(t*.07+n),.42+.1*sin(t*.05))
+        ci.draw_texture_rect_region(tex,screen,Rect2(spare*drift,src_size),Color(fade,fade,fade,1))
+    if grain_tex==null:grain_tex=load("res://maps/grain.webp")
+    if grain_tex:
+        var shift=Vector2(int(t*24.)*37%256,int(t*24.)*91%256)
+        ci.draw_texture_rect(grain_tex,Rect2(screen.position-shift,screen.size+Vector2(256,256)),true,Color(1,1,1,.13))
+    # Letterbox band with the text; chapter title fades in first.
+    var band=Rect2(screen.position.x,520,screen.size.x,screen.size.y-520+ci.oy)
+    ci.draw_rect(band,Color(0,0,0,.62*fade))
+    if page.has("chapter"):
+        var a=smoothstep(.3,1.5,t)*(1.-smoothstep(4.5,6.,t)*.4)
+        ci.draw_string(font,Vector2(86,92),String(page.chapter).to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color(1.,.8,.55,a))
+        ci.draw_line(Vector2(86,108),Vector2(86+520*a,108),Color(1.,.8,.55,a*.6),2)
+    var y=568.
+    var lines:Array=page.lines
+    for i in lines.size():
+        var reveal=clampf(t*1.2-.8-i*.9,0.,1.)
+        ci.draw_string(font,Vector2(86,y),lines[i],HORIZONTAL_ALIGNMENT_LEFT,-1,26 if i==0 else 23,Color(.92,.95,.94,reveal) if i>0 else Color(1.,.86,.66,reveal))
+        y+=40
 
 func draw(canvas:CanvasItem,page:Dictionary,t:float,font:Font,clarity:float=1.):
     ci=canvas
     var art:String=page.art
+    if art.begins_with("art:"):
+        full_art(int(art.split(":")[1]),page,t,font)
+        return
     if art.begins_with("memory:"):
         painted(int(art.split(":")[1]),t)
     else:
@@ -25,6 +70,8 @@ func draw(canvas:CanvasItem,page:Dictionary,t:float,font:Font,clarity:float=1.):
         count=0
         call("scene_"+art.split(":")[1])
     ci.draw_rect(FRAME,Color("c9b48a"),false,3.)
+    if page.has("chapter"):
+        ci.draw_string(font,Vector2(660,140),String(page.chapter).to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color(1.,.8,.55,clampf(t,0.,1.)))
     var lines:Array=page.lines
     var y=210.
     for i in lines.size():
@@ -188,3 +235,17 @@ func scene_oblivion():
     circle(P(.3,.25),9.,2.)
     stroke([P(.3,.25),P(.48,.36)],1.,Color(.95,.9,.6,.7))
     hatch(poly([Vector2(0,.8),Vector2(1,.75),Vector2(1,1),Vector2(0,1)]),.5,8.)
+
+func scene_release():
+    fill(poly([Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)]),Color(.03,.1,.11,.6))
+    # Three open tanks sinking; amber threads drift down toward a vast eye.
+    for i in 3:
+        var c=P(.28+i*.12,.22+i*.05)
+        stroke([c+Vector2(-14,-26),c+Vector2(14,-26),c+Vector2(14,26),c+Vector2(-14,26),c+Vector2(-14,-26)],2.4)
+        for k in 4:
+            var a=c+Vector2(rng.randf_range(-8,8),30)
+            stroke([a,a+Vector2(rng.randf_range(-30,30),120+k*30),P(.62,.78)],1.4,Color(1.,.7,.3,.75))
+    circle(P(.62,.78),70.,3.4,PI,TAU)
+    stroke([P(.62,.78)+Vector2(-70,0),P(.62,.78)+Vector2(70,0)],3.)
+    fill(PackedVector2Array([P(.62,.74),P(.64,.78),P(.62,.82),P(.6,.78)]),Color(.2,1.,.8,.85))
+    hatch(poly([Vector2(0,.88),Vector2(1,.86),Vector2(1,1),Vector2(0,1)]),.4,9.)

@@ -110,14 +110,20 @@ func build(world):
     box(-.54,-.344,-1.126,.17,.05,.017,brass)
     aft()
     controls()
+    extras()
     o.outdoor=false
     reset_walk()
     visible=false
 
 func refresh(g,dt):
     clock+=dt
-    walk(g,dt)
-    sense()
+    if seated:
+        focus=null
+        camera.position=SEAT+Vector3(0,.006*sin(clock*1.7),0)+Vector3(g.hydro.roll*.05,0,0)
+        camera.rotation=Vector3(-.06+g.hydro.trim*.3,-.33,g.hydro.roll*.35)
+    else:
+        walk(g,dt)
+        sense()
     lamp_lever.rotation.x=-.55 if g.lamp else .55
     pump_wheel.rotation.z+=dt*(4. if g.emergency.pump else 0.)
     sonar_cap.material_override=o.material(Color("ff4a2a") if g.sonar<=0 else Color("5a1a10"),g.sonar<=0)
@@ -125,7 +131,15 @@ func refresh(g,dt):
     var damage=(3-g.strength)/2.0
     bulb.light_color=Color("ffad70").lerp(Color("ff3614"),damage)
     bulb.light_energy=2.45+.08*sin(clock*5)+damage*.95*sin(clock*4)
-    needles[0].rotation.z=3.55-3.95*g.oxygen/240.
+    needles[0].rotation.z=3.55-3.95*g.oxygen/g.OXYGEN_MAX
+    gauges[0].rotation.z=3.55-3.95*g.energy/100.
+    gauges[1].rotation.z=3.55-3.95*clampf((g.pressure-80.)/20.,0.,1.)-.06*sin(clock*9.)*g.stress
+    arm_lever.rotation.x=-.6 if g.arm.out else .6
+    for i in 3:
+        var level=1. if i<g.samples else (g.fill if i==g.samples and g.drill_index>=0 else 0.)
+        canisters[i].scale.y=maxf(.02,level)
+        canisters[i].position.y=-.16+.16*maxf(.02,level)
+        canister_glow[i].light_energy=.55*level*(1.+.15*sin(clock*3.+i))
     needles[1].rotation.z=1.45+g.craft.position.y*.19
     needles[2].rotation.z=3.55-g.velocity.length()*.54
     var e=g.craft.to_local(g.echo)
@@ -225,6 +239,7 @@ func switch_frame(n):
 
 func reset_walk():
     clock=0
+    seated=false
     camera.position=Vector3(0,.16,.55)
     heading=0
     tilt=-.13
@@ -336,3 +351,96 @@ func sense():
         if facing>best:
             best=facing
             focus=d
+
+
+# ---------------------------------------------------------------- console, monitor, tanks
+const SEAT=Vector3(.42,-.04,-.62)
+var seated=false
+var gauges=[]
+var arm_lever
+var canisters=[]
+var canister_glow=[]
+var feed_tex
+
+func attach_feed(tex):
+    feed_tex=tex
+    display.set_shader_parameter("feed",tex)
+
+func live_feed(on:bool):
+    display.set_shader_parameter("live",on)
+
+func sit():
+    seated=true
+    pace=Vector2.ZERO
+    lantern.visible=false
+
+func stand():
+    if seated:
+        seated=false
+        camera.position=Vector3(0,.16,-.45)
+        heading=0
+        tilt=-.13
+        camera.rotation=Vector3(tilt,heading,0)
+
+func set_samples(n:int):
+    for i in canisters.size():
+        canisters[i].scale.y=1. if i<n else .02
+
+func extras():
+    # Energy and pressure dials beside the monitor.
+    for i in 2:
+        var y=.5-i*.44
+        disc(1.79,y,-2.18,.16,.3,black)
+        disc(1.79,y,-2.01,.135,.03,cream)
+        for j in 9:
+            var a=-.5+j*.512
+            box(1.79+.11*cos(a),y+.11*sin(a),-1.99,.028,.007,.007,black).rotation.z=a
+        var ptr=Node3D.new()
+        add_child(ptr)
+        ptr.position=Vector3(1.79,y,-1.985)
+        o.box(ptr,Vector3(.05,0,0),Vector3(.11,.013,.011),red)
+        gauges.append(ptr)
+        sign_text(["ЭНЕРГИЯ","ДАВЛ."][i],1.79,y-.065,-1.98,.042,black)
+    # Manipulator lever on the console.
+    box(1.24,-.47,-1.175,.16,.2,.05,black)
+    sign_text("МАНИПУЛЯТОР",1.24,-.33,-1.15,.028,cream)
+    arm_lever=Node3D.new()
+    add_child(arm_lever)
+    arm_lever.position=Vector3(1.24,-.47,-1.15)
+    o.box(arm_lever,Vector3(0,.06,0),Vector3(.025,.12,.025),brass)
+    o.box(arm_lever,Vector3(0,.12,0),Vector3(.05,.04,.05),Color("c9962e"))
+    device("arm","Манипулятор",Vector3(1.24,-.45,-1.15))
+    # Three Y-909 sample tanks on top of the battery cabinet.
+    var glass=StandardMaterial3D.new()
+    glass.albedo_color=Color(.55,.8,.85,.22)
+    glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    glass.roughness=.05
+    glass.metallic_specular=.9
+    var amber=StandardMaterial3D.new()
+    amber.albedo_color=Color("ffb347")
+    amber.emission_enabled=true
+    amber.emission=Color("ff9a2e")
+    amber.emission_energy_multiplier=1.6
+    for i in 3:
+        var holder=Node3D.new()
+        add_child(holder)
+        holder.position=Vector3(-1.68,.79,1.3+i*.36)
+        o.tube(holder,Vector3(0,-.18,0),.13,.05,steel)
+        o.tube(holder,Vector3(0,.19,0),.13,.05,steel)
+        var shell=CylinderMesh.new()
+        shell.top_radius=.11
+        shell.bottom_radius=.11
+        shell.height=.34
+        shell.radial_segments=14
+        o.mesh(holder,shell,Vector3.ZERO,glass)
+        var core=CylinderMesh.new()
+        core.top_radius=.09
+        core.bottom_radius=.09
+        core.height=.32
+        core.radial_segments=10
+        var fillm=o.mesh(holder,core,Vector3(0,-.16,0),amber)
+        fillm.scale.y=.02
+        canisters.append(fillm)
+        var l=o.light(holder,Vector3(.25,0,0),Color("ffad55"),1.3,0.)
+        canister_glow.append(l)
+    sign_text("Y-909   /   3 × 12 л",-1.29,1.08,1.66,.05,cream).rotation.y=-PI/2

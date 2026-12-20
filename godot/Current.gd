@@ -86,14 +86,16 @@ func move(g,dt,aim):
         for k in range(0,body.size(),2):
             var seg=body[k]
             if absf(p.x-seg[0].x)<seg[1]+RADIUS and absf(p.z-seg[0].z)<seg[1]+RADIUS:
+                var was=p
                 p=contact(g,p,seg[0],seg[1]+RADIUS)
+                if was!=p and "touch" in g.beast:g.beast.touch=1.
         var ground=ocean.floor_height(p.x,p.z)+RADIUS+.35
         if p.y<ground:
             if g.velocity.y<0:
                 impact=maxf(impact,-g.velocity.y)
                 g.velocity.y*=-.15
             p.y=ground
-        var bounded=p.clamp(Vector3(-40,-2,-56),Vector3(40,6,36))
+        var bounded=p.clamp(Vector3(-40,-5.5,-56),Vector3(40,6,36))
         for k in 3:
             if bounded[k]!=p[k]:g.velocity[k]*=-.12
         p=bounded

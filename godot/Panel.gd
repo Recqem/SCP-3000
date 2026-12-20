@@ -50,7 +50,7 @@ func ax(x,w=0.):
     return x-ox if mid<420 else (x+ox if mid>700 else x)
 
 func home()->Vector2:
-    return HOME-Vector2(ox if anchoring or (game and game.mode in ["game","cabin"]) else 0.,0)
+    return HOME-Vector2(ox if anchoring or (game and game.mode in ["game","cabin","helm"]) else 0.,0)
 
 func button(key,title,x,y,w,h,on=false):
     x=ax(x,w)
@@ -67,7 +67,7 @@ func _draw():
     oy=floorf((size.y-720)*.5)
     draw_set_transform(Vector2(ox,oy))
     var g=game
-    anchoring=g.mode in ["game","cabin"]
+    anchoring=g.mode in ["game","cabin","helm"]
     if joy==-2:origin=home()
     if g.mode=="comic":
         shade(Color("071114"))
@@ -84,16 +84,16 @@ func _draw():
         note_page(g.note_index)
         return
     if g.mode=="memory":
-        memory_page(g.stage-1)
+        memory_page(g.record_index)
         return
     if g.mode in ["paper","lastpaper"]:
         letter()
         return
     if g.mode=="cabin":
         var cx=-ox
-        plate(Rect2(29+cx,22,468,75),dark,sea)
+        plate(Rect2(29+cx,22,560,75),dark,sea)
         label("БТ-07    /    КЛАСС D    /    D-714",51+cx,55,24,warm)
-        label("Глубина %d м    •    Корпус %d/3    •    O₂ %d с" % [924-g.craft.position.y,g.strength,g.oxygen],51+cx,82,18,white)
+        label("Глубина %d м  •  Корпус %d/3  •  O₂ %d с  •  Энергия %d%%  •  Y-909 %d/3" % [924-g.craft.position.y,g.strength,g.oxygen,int(g.energy),g.samples],51+cx,82,16,white)
         var c=g.cabin
         button("home","В меню",1040,22,195,69)
         var e=g.emergency
@@ -121,6 +121,7 @@ func _draw():
         else:
             button("service","Тренировка",281,612,240,76)
         button("helm","К управлению",982,612,258,76,true)
+        button("sit","За пульт",811,22,215,69)
         button("torch","Фонарь",789,612,177,76,c.lantern.visible)
         stick_ring(g,"ШАГ")
         if c.focus!=null:
@@ -144,121 +145,172 @@ func _draw():
         return
     if g.mode=="decision":
         shade(Color("020d12ee"))
-        center("ПРИЧАЛ   /   СЕАНС 07",150,38,warm)
-        center("Оператор Фонда просит передать архив по закрытому каналу.",246,26,white)
-        center("Ира ждёт на общей частоте. До открытия шлюза хватит одной передачи.",295,24,sea)
+        center("СТАНЦИЯ «ГЛУБИНА-2»   /   ШЛЮЗ 07",128,36,warm)
+        center("Три контейнера Y-909 на борту. Оператор ждёт груз. Ира ждёт на общей частоте.",206,24,white)
+        center("Доказательства: журнал станции %s  •  записки %d из 4  •  записи буёв %d из 3"%["да" if g.station_found else "нет",g.found.size(),g.records.size()],258,20,sea)
+        var ok=g.evidence()>=4
+        center("Для полного эфира нужно не меньше 4 доказательств — у тебя %d."%g.evidence(),292,19,sea if ok else warm)
+        button("return","Сдать груз Фонду",128,360,330,96)
+        button("destroy","Уничтожить груз",475,360,330,96)
+        button("truth","Раскрыть правду в эфире",822,360,330,96,true)
+        label("Обещанная свобода",188,486,18,sea)
+        label("Вернуть Y-909 в море",540,486,18,sea)
+        label("Назвать имена на весь материк" if ok else "Попытка: улик мало",858,486,18,sea if ok else warm)
+        if not g.read_paper:button("recover","Прочесть записку",500,540,280,62)
         button("home","В меню",520,632,240,62)
-        center("Тихий приём   •   %d из 3"%g.remembered,363,22,warm)
-        button("erase","Отдать архив Фонду",199,435,415,82)
-        if g.read_paper:button("send","Выйти в общий эфир",660,435,415,82,true)
-        else:button("recover","Прочесть записку",660,435,415,82,true)
-        center("Найдено записок: %d из 4"%g.found.size(),395,20,sea)
-        if g.found.size()==4:
-            button("truth","Назвать оба имени",429,535,422,72,true)
         return
-    if g.mode!="game":
+    if g.mode!="game" and g.mode!="helm":
         shade(Color(0.01,0.04,0.06,0.02 if g.mode=="intro" else 0.76))
         if g.mode in ["intro","pause"]:
             button("exposure",["Свет • тёмный","Свет • средний","Свет • яркий"][g.exposure],37,35,237,60)
             button("settings","Настройки",290,35,200,60)
         if g.mode=="intro":
             neon(g.elapsed)
-            center("С Е Д Ь М О Й     С П У С К",188,17,sea)
-            center("Ты — D-714. Фонд приказал забрать три записи у буёв и вернуться.",563,21,white)
+            center("S C P - 3 0 0 0   •   С Е Д Ь М О Й     С П У С К",222,17,sea)
+            center("Ты — D-714. Фонд обещает свободу за три контейнера вещества Y-909.",563,21,white)
             button("start","ПОГРУЗИТЬСЯ",484,595,312,70,true)
             button("viewer","Осмотреть модель",846,595,280,70)
             button("quality","Графика: "+g.settings.QUALITY_NAMES[g.quality].to_lower(),154,595,280,70)
             button("sound","Без звука" if g.mute else "Звук",1080,35,152,60)
             if g.endings_seen.size()>0:
-                center("Открыто концовок: %d из 4"%g.endings_seen.size(),690,18,sea)
+                center("Открыто концовок: %d из 3"%g.main_endings_seen(),690,18,sea)
             return
         elif g.mode=="pause":
-            center("ПАУЗА",105,58,white)
-            center("Слева — движение, справа — поворот. Стрелки меняют глубину.",161,24,white)
-            center("«Курс» ведёт к следующей цели. Считывай записи в радиусе 8 м.",203,23,sea)
-            center("Остановись и погаси свет, если существо близко.",245,22,warm)
-            for i in range(g.stage):
-                center(g.mind.garble(g.LOGS[i],i),310+i*42,21,white)
-            if g.found.size()>0:
-                center("Записки: %d из 4"%g.found.size(),428,19,sea)
+            center("ПАУЗА   /   "+g.Story.CHAPTERS[g.chapter].to_upper(),105,40,white)
+            center("Цель: "+objective_text(g),158,24,warm)
+            center("Слева — движение, справа — поворот. Стрелки меняют глубину. «Курс» ведёт к цели.",206,21,white)
+            center("Сканер и бур работают, пока палец лежит на кнопке. Существо слышит дрель.",242,21,sea)
+            center("Y-909: %d из 3   •   Энергия %d%%   •   Записи буёв %d из 3   •   Записки %d из 4"%[g.samples,int(g.energy),g.records.size(),g.found.size()],290,20,sea)
+            for k in g.records:
+                pass
             button("pause","Продолжить",475,456,330,70,true)
             button("start","Начать заново",475,546,330,66)
         else:
             center(g.end_title if g.end_title!="" else ("ШЛЮЗ ОТКРЫТ" if g.mode=="won" else "СВЯЗЬ ПОТЕРЯНА"),206,54,white)
-            center("Записи     %d / 3       ·       Время     %d с"%[g.stage,int(g.elapsed)],272,24,sea)
+            center("Y-909     %d / 3       ·       Время     %d с       ·       Концовок открыто     %d / 3"%[g.samples,int(g.elapsed),g.main_endings_seen()],272,24,sea)
             draw_multiline_string(font,Vector2(126,348),g.end_text,HORIZONTAL_ALIGNMENT_CENTER,1028,25)
             button("start","Погрузиться снова",466,489,348,76,true)
         button("home","В главное меню",475,630,330,65)
         button("sound","Без звука" if g.mute else "Звук",1080,35,152,60)
         button("quality","Графика: "+g.settings.QUALITY_NAMES[g.quality].to_lower(),804,35,255,60)
         return
-    if g.view==0:
+    var helm=g.mode=="helm"
+    if g.view==0 and not helm:
         for x in [-ox,1280+ox]:
             var side=1 if x==-ox else -1
             draw_polyline(PackedVector2Array([Vector2(x+side*230,0),Vector2(x+side*60,114),Vector2(x,280),Vector2(x,451),Vector2(x+side*55,648),Vector2(x+side*274,720)]),Color("0a1b20"),30,true)
     if g.flash>0:
         shade(Color(.85,.32,.11,g.flash*.23))
     var lx=ax(34,361)-34
-    plate(Rect2(34+lx,23,361,87),dark,Color("385c64"))
+    plate(Rect2(34+lx,23,361,112),dark,Color("385c64"))
     label("O₂   %02d:%02d   ·   Корпус   %d/3"%[int(g.oxygen/60),int(g.oxygen)%60,g.strength],53+lx,59,23,warm if g.oxygen<45 or g.strength==1 else white)
     var depth_shown=924-g.craft.position.y
     if g.mind.unease()>.6 and int(g.elapsed*.7)%5==0:depth_shown+=37*sin(g.elapsed)
-    label("%d м    /    %.1f м/с    /    Записи   %d/3"%[roundi(depth_shown),g.velocity.length(),g.stage],53+lx,90,19,sea)
-    clarity_meter(g,34+lx,116)
+    label("%d м   /   %.1f атм   /   %.1f м/с"%[roundi(depth_shown),g.pressure,g.velocity.length()],53+lx,88,19,sea)
+    label("Энергия",53+lx,121,17,warm if g.energy<20 else sea)
+    bar(130+lx,110,110,12,g.energy/100.,Color(.5,.95,.85) if g.energy>=20 else Color(1,.5,.3))
+    label("Y-909",256+lx,121,17,Color("ffc070"))
+    for i in 3:
+        var level=1. if i<g.samples else (g.fill if i==g.samples and g.drill_index>=0 else 0.)
+        draw_rect(Rect2(312+lx+i*26,106,20,20),Color("06171d"))
+        draw_rect(Rect2(314+lx+i*26,124-16*level,16,16*level),Color("ffb04a"))
+    clarity_meter(g,34+lx,141)
     if g.emergency.water>.004 or g.emergency.open_leaks()>0:
-        label("ТЕЧЬ ×%d   вода %d%%"%[g.emergency.open_leaks(),int(g.emergency.water*100)],53+lx,176,19,Color("bfe8ff"))
-    var goal:Vector3=g.WAY[g.stage]
+        label("ТЕЧЬ ×%d   вода %d%%"%[g.emergency.open_leaks(),int(g.emergency.water*100)],53+lx,201,19,Color("bfe8ff"))
+    var goal:Vector3=g.target()
     var dist=g.craft.position.distance_to(goal)
-    var local=g.cam.to_local(goal)
+    var local=g.craft.to_local(goal) if helm else g.cam.to_local(goal)
     var angle=atan2(local.x,-local.z)
     var course="←  " if angle<-.2 else ("  →" if angle>.2 else "")
     plate(Rect2(443,24,394,60),dark,Color("385c64"))
-    center(course+"   "+g.mind.garble(g.CALLS[g.stage],7)+"    /    %d м"%roundi(dist),63,24,warm)
-    if local.z< -0.2:
-        var pt=g.cam.unproject_position(goal)
+    var unknown=g.objective=="find" and not g.located
+    center(course+"   "+g.mind.garble(g.target_name(),7)+("    /    ? м" if unknown else "    /    %d м"%roundi(dist)),63,24,warm)
+    label(g.Story.CHAPTERS[g.chapter],452,104,17,sea)
+    if not helm and local.z< -0.2 and not unknown:
+        var pt=g.cam.unproject_position(goal)-Vector2(ox,oy)
         pt.x=clampf(pt.x,68,1212)
         pt.y=clampf(pt.y,153,480)
         var pts=PackedVector2Array()
         for i in range(5):pts.append(pt+Vector2.UP.rotated(i*PI/2)*18)
         draw_polyline(pts,warm,2.5,true)
-        if dist<8 and g.stage<3:
-            label("БУЙ",pt.x-20,pt.y+45,20,warm)
-    if g.stage<3 and dist<=8:
+        if dist<14:
+            label(g.target_name(),pt.x-30,pt.y+45,20,warm)
+    # Y-909 deposits after the scan.
+    if not helm and g.objective=="extract":
+        for i in g.beast.ore.size():
+            if g.beast.ore_left(i)<.05:continue
+            var at=g.beast.ore_world(i)
+            if g.cam.to_local(at).z<-.5 and at.distance_to(g.craft.position)<26:
+                var pt=g.cam.unproject_position(at)-Vector2(ox,oy)
+                draw_arc(pt,13,0,TAU,24,Color(1,.7,.3,.8),2,true)
+    if g.listen_buoy>=0 or g.nearest_buoy()>=0:
         plate(Rect2(335,374,610,61),dark,sea)
-        center("Тихий приём   •   %d%%"%int(g.listening*25) if g.listening>0 else "Сонар или 4 секунды без света и движения",412,22,white)
+        center("Запись буя   •   %d%%"%int(g.listening*25) if g.listening>0 else "Буй: сонар или 4 секунды без света и движения",412,22,white)
         if g.listening>0:draw_rect(Rect2(348,424,584*g.listening/4,4),sea)
-    if g.view!=0:
-        center("ЗАДНЯЯ КАМЕРА" if g.view==1 else "ВНЕШНЯЯ КАМЕРА",117,18,sea)
+    elif g.objective=="scan":
+        var near=g.beast.position.distance_to(g.craft.position)<20. or g.nearest_body()<18.
+        plate(Rect2(335,374,610,61),dark,Color("ffb04a") if near else sea)
+        center("Скан поверхности   •   %d%%"%int(g.scan*100) if near else "Подойди к существу ближе 18 м для сканирования",412,22,white)
+        if g.scan>0:draw_rect(Rect2(348,424,584*g.scan,4),Color("ffb04a"))
+    elif g.objective=="extract" and (g.drill_index>=0 or g.drill_held):
+        plate(Rect2(335,374,610,61),dark,Color("ffb04a"))
+        center("Добыча Y-909   •   контейнер %d   •   %d%%"%[g.samples+1,int(g.fill*100)],412,22,white)
+        draw_rect(Rect2(348,424,584*g.fill,4),Color("ffb04a"))
+    if helm:
+        center("ПУЛЬТ   /   МОНИТОР: "+["НОС","МАНИПУЛЯТОР","КОРМА"][g.monitor_view],136,18,sea)
+    elif g.view!=0:
+        center("ЗАДНЯЯ КАМЕРА" if g.view==1 else "ВНЕШНЯЯ КАМЕРА",136,18,sea)
     if g.message_time>0:
-        plate(Rect2(150,126,980,49),dark,Color("335961"))
-        center(g.message,158,21,white)
-    for i in g.ocean.notes:
-        if g.found.has(i):continue
-        var at=g.ocean.notes[i].position
-        var near=g.craft.position.distance_to(at)
-        if near<16 and g.cam.to_local(at).z<-.5:
-            var pt=g.cam.unproject_position(at)-Vector2(ox,oy)
-            draw_circle(pt,7,Color(1,.7,.35,.7))
-            label("КАПСУЛА  %d м"%roundi(near),pt.x-52,pt.y-16,17,warm)
-    if g.craft.position.distance_to(g.WAY[3])<=13:
-        center("ЗОНА ПРИЧАЛА",212,18,sea)
-    elif g.beast.position.distance_to(g.craft.position)<19:
-        center("АТАКА" if g.beast.state=="Атака" else ("ПОГАСИ СВЕТ И ЗАМРИ" if g.beast.state=="Взгляд" else "ДВИЖЕНИЕ РЯДОМ"),212,23,warm)
+        plate(Rect2(150,146,980,49),dark,Color("335961"))
+        center(g.message,178,21,white)
+    if not helm:
+        for i in g.ocean.notes:
+            if g.found.has(i):continue
+            var at=g.ocean.notes[i].position
+            var near=g.craft.position.distance_to(at)
+            if near<16 and g.cam.to_local(at).z<-.5:
+                var pt=g.cam.unproject_position(at)-Vector2(ox,oy)
+                draw_circle(pt,7,Color(1,.7,.35,.7))
+                label("КАПСУЛА  %d м"%roundi(near),pt.x-52,pt.y-16,17,warm)
+    if g.craft.position.distance_to(g.DOCK)<=13:
+        center("ЗОНА СТАНЦИИ",232,18,sea)
+    elif g.beast.position.distance_to(g.craft.position)<19 and g.beast.awake():
+        center("АТАКА" if g.beast.state=="Атака" else ("ПОГАСИ СВЕТ И ЗАМРИ" if g.beast.state=="Взгляд" else ("ОНО КРУЖИТ" if g.beast.state=="Окружение" else "ДВИЖЕНИЕ РЯДОМ")),232,23,warm)
     if g.sonar>2.4:
         var t=(4-g.sonar)/1.6
         draw_arc(Vector2(640,360),maxf(1,t*732),0,TAU,100,Color(.55,1,.97,.55*(1-t)),3,true)
     button("pause","Ⅱ",1162,25,80,65)
     var alarm=g.emergency.state!="ok" or g.emergency.open_leaks()>0
-    button("cabin","ПОЖАР" if g.emergency.state=="fire" else ("ТЕЧЬ" if g.emergency.open_leaks()>0 else "Рубка"),850,25,139,65,alarm)
-    button("cam","Камера",999,25,148,65)
+    if helm:
+        button("stand","ПОЖАР" if g.emergency.state=="fire" else ("ТЕЧЬ" if g.emergency.open_leaks()>0 else "Встать"),850,25,139,65,alarm)
+        button("outside","Обзор",999,25,148,65)
+        button("monitor","Монитор",999,100,148,56)
+    else:
+        button("cabin","ПОЖАР" if g.emergency.state=="fire" else ("ТЕЧЬ" if g.emergency.open_leaks()>0 else "Рубка"),850,25,139,65,alarm)
+        button("cam","Камера",999,25,148,65)
     stick_ring(g,"ХОД")
     button("up","↑",275,497,76,75,g.dive_axis==1)
     button("down","↓",275,583,76,75,g.dive_axis==-1)
     button("guide","Курс",755,604,136,78,g.auto_helm)
-    button("lamp","Свет",906,604,136,78,g.lamp)
-    button("ping","Сонар" if g.sonar<=0 else "%.1f с"%g.sonar,1057,604,181,78,g.sonar<=0 and dist<=8)
+    button("lamp","Свет",906,604,136,78,g.lamp and not g.power_out)
+    button("ping","Сонар" if g.sonar<=0 else "%.1f с"%g.sonar,1057,604,181,78,g.sonar<=0 and (g.nearest_buoy()>=0 or g.objective=="find"))
+    if g.objective in ["scan"]:
+        button("scan","Скан  ◉",1057,516,181,72,g.scanning)
+    if g.objective=="extract" or g.arm.out:
+        button("arm","Манипулятор",1057,516,181,72,g.arm.out)
+        if g.arm.deployed() and g.objective=="extract":
+            button("drill","Бурить  ◉",866,516,181,72,g.drill_held)
     radar()
     hints(g)
+
+func objective_text(g)->String:
+    match g.objective:
+        "station":return "дойти до заброшенной станции «Глубина-1»"
+        "find":return "найти SCP-3000 гидролокатором"
+        "scan":return "просканировать поверхность существа"
+        "extract":return "заполнить контейнеры Y-909 (%d из 3)"%g.samples
+        "return":return "вернуться с грузом на станцию «Глубина-2»"
+        _:return "решить судьбу груза"
 
 func radar():
     var pos=Vector2(625,601)
@@ -267,14 +319,23 @@ func radar():
         draw_arc(pos,r,0,TAU,64,Color("619c9d96"),1.6,true)
     draw_line(pos,pos+Vector2.UP*76,sea,1)
     draw_circle(pos,4,white)
+    var g=game
     for i in 3:
-        if i==1 and game.echo_time<=0:continue
-        if i==2 and game.mind.false_echo_time<=0:continue
-        var point=game.craft.to_local([game.WAY[game.stage],game.echo,game.mind.false_echo][i])
+        if g.records.has(i):continue
+        var b=g.craft.to_local(g.WAY[i])
+        var q=Vector2(b.x,b.z)
+        if q.length()<38:draw_circle(pos+q*2,3,Color("7dd3ff"))
+    for i in 3:
+        if i==0 and g.objective=="find" and not g.located:continue
+        if i==1 and g.echo_time<=0:continue
+        if i==2 and g.mind.false_echo_time<=0:continue
+        var point=g.craft.to_local([g.target(),g.echo,g.mind.false_echo][i])
         var p=Vector2(point.x,point.z).limit_length(38)
         draw_circle(pos+p*2,5 if i==0 else 7,warm if i==0 else sea)
 
 func release_all():
+    for id in held:game.hold(held[id],false)
+    held.clear()
     origin=home()
     joy=-2
     depth=-2
@@ -282,9 +343,13 @@ func release_all():
     game.stick=Vector2.ZERO
     game.dive_axis=0
 
+var held={}
 func touch(id,p,pressed):
     p-=Vector2(ox,oy)
     if not pressed:
+        if held.has(id):
+            game.hold(held[id],false)
+            held.erase(id)
         if id==joy:
             joy=-2
             origin=home()
@@ -296,7 +361,10 @@ func touch(id,p,pressed):
         return
     for k in controls:
         if controls[k].has_point(p):
-            if k in ["up","down"]:
+            if k in ["scan","drill"]:
+                held[id]=k
+                game.hold(k,true)
+            elif k in ["up","down"]:
                 depth=id
                 game.dive_axis=1 if k=="up" else -1
             else:
@@ -306,7 +374,7 @@ func touch(id,p,pressed):
         game.action("next")
         return
     if game.mode=="cabin" and game.emergency.busy():return
-    if game.mode not in ["game","cabin"]:return
+    if game.mode not in ["game","cabin","helm"]:return
     # Floating stick: anywhere in the lower-left quarter, centred under the thumb.
     var h=home()
     if p.distance_to(h)<119 or (p.x<430 and p.y>330):
@@ -345,7 +413,7 @@ func _input(e):
         if game.mode=="comic" and e.keycode in [KEY_ENTER,KEY_SPACE]:
             game.action("next")
             return
-        var keys={KEY_ENTER:"resume",KEY_T:"service",KEY_B:"cabin",KEY_N:"paper",KEY_F:"lamp",KEY_C:"cam",KEY_SPACE:"ping",KEY_P:"pause",KEY_ESCAPE:"pause",KEY_G:"guide",KEY_O:"settings"}
+        var keys={KEY_ENTER:"resume",KEY_T:"service",KEY_B:"cabin",KEY_N:"paper",KEY_F:"lamp",KEY_C:"cam",KEY_SPACE:"ping",KEY_P:"pause",KEY_ESCAPE:"pause",KEY_G:"guide",KEY_O:"settings",KEY_M:"arm",KEY_H:"sit",KEY_J:"stand",KEY_K:"outside",KEY_L:"monitor"}
         if keys.has(e.keycode):game.action(keys[e.keycode])
         if e.keycode==KEY_ENTER and game.mode in ["intro","lost","won"]:game.start()
 
@@ -353,7 +421,7 @@ func neon(t):
     var glow=.93+.07*sin(t*1.46)
     for i in 4:
         var pts=PackedVector2Array()
-        var c=Vector2(460+120*i,103)
+        var c=Vector2(460+120*i,138)
         if i==0:
             pts.append(c+Vector2(-19,-44))
             pts.append(c+Vector2(19,-44))
@@ -385,33 +453,28 @@ func letter():
         "Они каждый раз обещают свободу за последний спуск.",
         "",
         "Ира — твоя сестра. Она прячет наши голоса в буях.",
-        "Считай сонаром все три записи. Если увидишь зелёные",
-        "глаза, погаси свет и остановись.",
+        "Им нужен только Y-909 из ран на его теле. Три банки.",
+        "Если зелёный глаз открылся — гаси свет и замри.",
         "",
-        "У причала передай архив в общий эфир. Пусть услышат все."]
+        "У причала решай сам: отдать груз, сжечь его — или в эфир."]
     for i in lines.size():label(lines[i],240,235+37*i,24,ink)
     label("Я помню, как меня зовут.  Максим.",240,624,23,Color("81442c"))
     button("back","Сложить",835,576,201,70)
 
 const ART=preload("res://maps/memory.png")
-const TITLES=["Зарубки","Голос в наушниках","Пока я помню"]
-const LINES=[
-    ["На стенке люка шесть косых черт.","Я провожу пальцем по последней.","Под ногтем остаётся оранжевая краска.","","В записи шепчет девочка. Она считает","ступеньки вместе со мной. На седьмой","мы оба смеёмся."],
-    ["«Максим, помнишь, как мы прятались","под лестницей, когда гремел гром?»","","Я узнаю голос сестры раньше, чем имя.","Ира работает на станции. После каждого","спуска она заново учит меня вспоминать.","Сегодня она оставила мне мой голос."],
-    ["За стеклом открывается зелёный глаз.","С катушки звучит мой собственный голос.","","«Я обещал Ире вернуться. Если отдам","записи Фонду, меня снова отправят вниз.","Код общего канала я оставил на листке","под пультом. Пусть услышит весь причал»."]
-]
 func memory_page(i):
     shade(Color("061316"))
-    draw_texture_rect_region(ART,Rect2(53,24,336,672),Rect2(512*i+3,0,506,1024))
-    label("БТ–07     /     ЗАПИСЬ  0%d   ИЗ   03"%(i+1),455,86,21,sea)
-    label(TITLES[i],451,164,46,white)
+    var panel=clampi(i,0,2)
+    var rec=game.Story.RECORDS[panel]
+    draw_texture_rect_region(ART,Rect2(53,24,336,672),Rect2(512*panel+3,0,506,1024))
+    label("БУЙ  0%d     /     ЗАПИСЬ ПРОШЛОГО СПУСКА     /     %d ИЗ 3"%[panel+1,game.records.size()],455,86,21,sea)
+    label(rec.title,451,164,46,white)
     draw_line(Vector2(455,197),Vector2(1197,197),Color("36605e"),1)
-    for j in LINES[i].size():
-        label(LINES[i][j],455,253+41*j,26,Color("d5dfd9"))
+    for j in rec.lines.size():
+        draw_multiline_string(font,Vector2(455,253+82*j),game.mind.garble(rec.lines[j],j),HORIZONTAL_ALIGNMENT_LEFT,740,26,-1,Color("d5dfd9"))
     label("Тихий приём" if game.silent else "Импульс сонара",455,627,21,sea)
-    label("+15 с кислорода  •  лимит 240 с",455,662,18,warm)
+    label("+15 с кислорода  •  доказательство для эфира",455,662,18,warm)
     button("resume","Продолжить",912,601,289,74,true)
-
 
 func stick_ring(g,title):
     draw_circle(origin,89,Color("05171a9c"))

@@ -44,7 +44,7 @@ void fragment(){
     float dist = min(length(v),110.0);
     vec3 ray = mat3(INV_VIEW_MATRIX)*normalize(v);
     vec3 origin = INV_VIEW_MATRIX[3].xyz;
-    float lift = smoothstep(-3.0,7.0,origin.y);
+    float lift = smoothstep(-6.0,7.0,origin.y);
     float up = smoothstep(-0.54,0.92,ray.y);
     vec3 probe = origin*0.012+ray*0.43;
     vec2 q = probe.xy+probe.z*vec2(0.42,-0.31);
@@ -53,7 +53,7 @@ void fragment(){
         mist = mist*0.65+0.35*texture(haze,q*2.2-vec2(0.0,seconds*0.004)).r;
     }
     vec3 water = mix(vec3(.008,.064,.062),vec3(.017,.35,.36),pow(up,.82));
-    water *= (0.76+0.51*lift)*(0.81+0.38*mist);
+    water *= (0.62+0.65*lift)*(0.81+0.38*mist);
     water.b+=0.119*smoothstep(0.14,0.72,ray.y);
     water*=0.93+0.18*ray.x;
     if(!economy){

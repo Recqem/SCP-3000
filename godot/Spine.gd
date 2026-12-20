@@ -22,8 +22,18 @@ func _init():
     reset_bone_poses()
 
 # look.x turns the head toward a target (radians), look.y raises or lowers it.
-func articulate(points,material,look=Vector2.ZERO):
+# coil (0..1) draws the head back and up into an S-curve before a strike.
+func articulate(points,material,look=Vector2.ZERO,coil=0.0):
     var pts=PackedVector3Array(points)
+    if coil>.001:
+        # Neck joints fold back along the body and rise; the bend fades out by joint 9.
+        var back=(pts[9]-pts[0])
+        back.y=0
+        back=back.normalized() if back.length()>.001 else Vector3.RIGHT
+        var lateral=back.cross(Vector3.UP)
+        for i in 9:
+            var k=1.-float(i)/9.
+            pts[i]+=back*coil*.07*k+Vector3.UP*coil*.05*sin(k*PI*.5)+lateral*coil*.025*sin(k*PI)
     if look.length_squared()>.00001:
         # Spread the turn over the seven neck joints so the head bends smoothly.
         for j in range(6,-1,-1):

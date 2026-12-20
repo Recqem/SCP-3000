@@ -75,7 +75,7 @@ func seed_path(head,heading=Vector3.RIGHT):
     spine.resize(40)
     wait_time=0
 
-func pose(model,head,mat,look=Vector2.ZERO):
+func pose(model,head,mat,look=Vector2.ZERO,coil=0.0):
     if head.distance_to(trail[0])>=.5:
         trail.insert(0,head)
         trail.resize(85)
@@ -89,5 +89,5 @@ func pose(model,head,mat,look=Vector2.ZERO):
             prev=trail[idx]
             idx+=1
         spine[i]=inv*prev.move_toward(trail[idx],float(i)-d)
-    posed=model.get_node("SerpentRig").articulate(spine,mat,look)
+    posed=model.get_node("SerpentRig").articulate(spine,mat,look,coil)
     mat.set_shader_parameter("follow_path",true)

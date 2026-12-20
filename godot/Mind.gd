@@ -35,9 +35,9 @@ func unease()->float:
 func update(g,dt:float):
     var d=g.beast.position.distance_to(g.craft.position)
     var near=1.-smoothstep(6.,22.,d)
-    var aware=g.beast.state not in ["Патруль","Засада"]
-    var loss=near*(.009 if aware else .003)
-    if g.beast.state=="Взгляд":loss+=.028
+    var aware=g.beast.state not in ["Патруль","Засада","Сон","Возвращение"]
+    var loss=near*(.005 if aware else .002)
+    if g.beast.state=="Взгляд":loss+=.012
     if g.beast.state=="Наблюдение" and d<22.:loss+=.004
     if not g.lamp:loss+=.0012
     if g.emergency.state!="ok" or g.emergency.open_leaks()>0:loss+=.003
@@ -45,7 +45,7 @@ func update(g,dt:float):
     var gain=0.
     if d>22.:gain+=.002
     if d>34.:gain+=.0035
-    if g.craft.position.distance_to(g.WAY[3])<13.:gain+=.03
+    if g.craft.position.distance_to(g.DOCK)<13.:gain+=.03
     if g.in_grotto():gain+=.012
     clarity=clampf(clarity+(gain-loss)*dt,0.,1.)
     if clarity<.4 and not noted.has("low"):

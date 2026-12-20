@@ -8,6 +8,7 @@ var tabs: Array[Button] = []
 
 func _ready() -> void:
     setup_rig()
+    setup_mouth()
     var back := Button.new()
     back.text = "‹  В меню"
     back.position = Vector2(24,24)
@@ -110,10 +111,55 @@ func setup_rig():
     toggle.toggled.connect(func(on):diagram.visible=on)
     $UI.add_child(toggle)
 
+# Mouth interior (palate, tongue, teeth rows, gullet) in the model's rest pose, with a
+# button that plays the swallow and throat animation of the game.
+var mouth_mat=ShaderMaterial.new()
+var gulp=-1.0
+var skins=[]
+func setup_mouth():
+    # The game's skin shader in the rest pose: wet mucosa inside the mouth, ivory teeth, gills.
+    for part in model.find_children("*","MeshInstance3D",true,false):
+        if part.mesh==null or not (part.mesh.surface_get_material(0) is BaseMaterial3D):continue
+        var src:BaseMaterial3D=part.mesh.surface_get_material(0)
+        if src.albedo_texture==null:continue
+        var skin=ShaderMaterial.new()
+        skin.shader=preload("res://Skin.gdshader")
+        skin.set_shader_parameter("hide_map",src.albedo_texture)
+        skin.set_shader_parameter("bumps",src.normal_texture)
+        skin.set_shader_parameter("rough_map",src.roughness_texture)
+        skin.set_shader_parameter("gape",.879)
+        skin.set_shader_parameter("follow_path",false)
+        part.material_override=skin
+        skins.append(skin)
+    mouth_mat.shader=preload("res://Mouth.gdshader")
+    mouth_mat.set_shader_parameter("gape",.879)
+    mouth_mat.set_shader_parameter("follow_path",false)
+    var mouth=preload("res://Mouth.gd").new()
+    mouth.build(mouth_mat,2)
+    model.add_child(mouth)
+    var button=Button.new()
+    button.text="Глоток"
+    button.position=Vector2(998,100)
+    button.custom_minimum_size=Vector2(254,66)
+    button.add_theme_font_size_override("font_size",25)
+    button.pressed.connect(func():gulp=0.)
+    $UI.add_child(button)
+
 var clock=0.0
 func _process(dt):
     clock+=dt
     fins.animate(dt,clock,0.,.1)
+    for m in skins+[mouth_mat]:
+        m.set_shader_parameter("clock",clock)
+        m.set_shader_parameter("breath",.5+.5*sin(clock*.9))
+    if gulp>=0.:
+        gulp+=dt/2.6
+        for m in skins+[mouth_mat]:
+            m.set_shader_parameter("swallow",clampf(gulp,0.,1.))
+            m.set_shader_parameter("throat_open",sin(clampf(gulp,0.,1.)*PI)*.8)
+        if gulp>=1.2:
+            gulp=-1.
+            for m in skins+[mouth_mat]:m.set_shader_parameter("swallow",0.)
     if diagram.visible:diagram.queue_redraw()
 
 func draw_rig():
