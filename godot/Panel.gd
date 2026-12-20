@@ -28,15 +28,32 @@ func label(s,x,y,sz=21,col=Color.WHITE,w=-1,align=HORIZONTAL_ALIGNMENT_LEFT):
 func center(s,y,sz,col):
     label(s,0,y,sz,col,1280,HORIZONTAL_ALIGNMENT_CENTER)
 
+var styles={}
 func plate(rect:Rect2,color:Color,edge:Color,r=14):
-    var style=StyleBoxFlat.new()
-    style.set_corner_radius_all(r)
-    style.bg_color=color
-    style.border_color=edge
-    style.set_border_width_all(1)
+    # Style boxes are cached: the HUD redraws every frame and should not allocate.
+    var key=str(color)+str(edge)+str(r)
+    var style=styles.get(key)
+    if style==null:
+        style=StyleBoxFlat.new()
+        style.set_corner_radius_all(r)
+        style.bg_color=color
+        style.border_color=edge
+        style.set_border_width_all(1)
+        styles[key]=style
     draw_style_box(style,rect)
 
+# In the dive HUD, controls hug the screen edges on wide phones.
+var anchoring=false
+func ax(x,w=0.):
+    if not anchoring:return x
+    var mid=x+w*.5
+    return x-ox if mid<420 else (x+ox if mid>700 else x)
+
+func home()->Vector2:
+    return HOME-Vector2(ox if anchoring or (game and game.mode in ["game","cabin"]) else 0.,0)
+
 func button(key,title,x,y,w,h,on=false):
+    x=ax(x,w)
     var rect=Rect2(x,y,w,h)
     controls[key]=rect
     plate(rect,sea if on else dark,sea if on else Color("64989aa0"),13)
@@ -50,6 +67,8 @@ func _draw():
     oy=floorf((size.y-720)*.5)
     draw_set_transform(Vector2(ox,oy))
     var g=game
+    anchoring=g.mode in ["game","cabin"]
+    if joy==-2:origin=home()
     if g.mode=="comic":
         shade(Color("071114"))
         var page=g.comic_pages[g.comic_index]
@@ -71,16 +90,17 @@ func _draw():
         letter()
         return
     if g.mode=="cabin":
-        plate(Rect2(29,22,468,75),dark,sea)
-        label("БТ-07    /    КЛАСС D    /    D-714",51,55,24,warm)
-        label("Глубина %d м    •    Корпус %d/3    •    O₂ %d с" % [924-g.craft.position.y,g.strength,g.oxygen],51,82,18,white)
+        var cx=-ox
+        plate(Rect2(29+cx,22,468,75),dark,sea)
+        label("БТ-07    /    КЛАСС D    /    D-714",51+cx,55,24,warm)
+        label("Глубина %d м    •    Корпус %d/3    •    O₂ %d с" % [924-g.craft.position.y,g.strength,g.oxygen],51+cx,82,18,white)
         var c=g.cabin
         button("home","В меню",1040,22,195,69)
         var e=g.emergency
-        if g.launched:clarity_meter(g,29,104)
+        if g.launched:clarity_meter(g,29+cx,104)
         if e.water>.004:
-            plate(Rect2(1040,104,195,58),dark,Color("4aa0c0"))
-            label("Вода  %d%%"%int(e.water*100),1058,140,21,white)
+            plate(Rect2(1040+ox,104,195,58),dark,Color("4aa0c0"))
+            label("Вода  %d%%"%int(e.water*100),1058+ox,140,21,white)
             button("pump","Помпа: вкл" if e.pump else "Помпа",1040,170,195,62,e.pump)
         hints(g)
         if e.busy() or e.state!="ok":
@@ -127,15 +147,14 @@ func _draw():
         center("ПРИЧАЛ   /   СЕАНС 07",150,38,warm)
         center("Оператор Фонда просит передать архив по закрытому каналу.",246,26,white)
         center("Ира ждёт на общей частоте. До открытия шлюза хватит одной передачи.",295,24,sea)
-        button("home","В меню",520,590,240,68)
+        button("home","В меню",520,632,240,62)
         center("Тихий приём   •   %d из 3"%g.remembered,363,22,warm)
         button("erase","Отдать архив Фонду",199,435,415,82)
         if g.read_paper:button("send","Выйти в общий эфир",660,435,415,82,true)
         else:button("recover","Прочесть записку",660,435,415,82,true)
         center("Найдено записок: %d из 4"%g.found.size(),395,20,sea)
         if g.found.size()==4:
-            button("truth","Назвать оба имени",429,530,422,72,true)
-            button("home","В меню",1010,630,220,62)
+            button("truth","Назвать оба имени",429,535,422,72,true)
         return
     if g.mode!="game":
         shade(Color(0.01,0.04,0.06,0.02 if g.mode=="intro" else 0.76))
@@ -174,19 +193,20 @@ func _draw():
         button("quality","Графика: "+g.settings.QUALITY_NAMES[g.quality].to_lower(),804,35,255,60)
         return
     if g.view==0:
-        for x in [0,1280]:
-            var side=1 if x==0 else -1
+        for x in [-ox,1280+ox]:
+            var side=1 if x==-ox else -1
             draw_polyline(PackedVector2Array([Vector2(x+side*230,0),Vector2(x+side*60,114),Vector2(x,280),Vector2(x,451),Vector2(x+side*55,648),Vector2(x+side*274,720)]),Color("0a1b20"),30,true)
     if g.flash>0:
         shade(Color(.85,.32,.11,g.flash*.23))
-    plate(Rect2(34,23,361,87),dark,Color("385c64"))
-    label("O₂   %02d:%02d   ·   Корпус   %d/3"%[int(g.oxygen/60),int(g.oxygen)%60,g.strength],53,59,23,warm if g.oxygen<45 or g.strength==1 else white)
+    var lx=ax(34,361)-34
+    plate(Rect2(34+lx,23,361,87),dark,Color("385c64"))
+    label("O₂   %02d:%02d   ·   Корпус   %d/3"%[int(g.oxygen/60),int(g.oxygen)%60,g.strength],53+lx,59,23,warm if g.oxygen<45 or g.strength==1 else white)
     var depth_shown=924-g.craft.position.y
     if g.mind.unease()>.6 and int(g.elapsed*.7)%5==0:depth_shown+=37*sin(g.elapsed)
-    label("%d м    /    %.1f м/с    /    Записи   %d/3"%[roundi(depth_shown),g.velocity.length(),g.stage],53,90,19,sea)
-    clarity_meter(g,34,116)
+    label("%d м    /    %.1f м/с    /    Записи   %d/3"%[roundi(depth_shown),g.velocity.length(),g.stage],53+lx,90,19,sea)
+    clarity_meter(g,34+lx,116)
     if g.emergency.water>.004 or g.emergency.open_leaks()>0:
-        label("ТЕЧЬ ×%d   вода %d%%"%[g.emergency.open_leaks(),int(g.emergency.water*100)],53,166,19,Color("bfe8ff"))
+        label("ТЕЧЬ ×%d   вода %d%%"%[g.emergency.open_leaks(),int(g.emergency.water*100)],53+lx,176,19,Color("bfe8ff"))
     var goal:Vector3=g.WAY[g.stage]
     var dist=g.craft.position.distance_to(goal)
     var local=g.cam.to_local(goal)
@@ -255,7 +275,7 @@ func radar():
         draw_circle(pos+p*2,5 if i==0 else 7,warm if i==0 else sea)
 
 func release_all():
-    origin=HOME
+    origin=home()
     joy=-2
     depth=-2
     look=-2
@@ -267,7 +287,7 @@ func touch(id,p,pressed):
     if not pressed:
         if id==joy:
             joy=-2
-            origin=HOME
+            origin=home()
             game.stick=Vector2.ZERO
         if id==depth:
             depth=-2
@@ -288,9 +308,10 @@ func touch(id,p,pressed):
     if game.mode=="cabin" and game.emergency.busy():return
     if game.mode not in ["game","cabin"]:return
     # Floating stick: anywhere in the lower-left quarter, centred under the thumb.
-    if p.distance_to(HOME)<119 or (p.x<430 and p.y>330 and p.x>-ox):
+    var h=home()
+    if p.distance_to(h)<119 or (p.x<430 and p.y>330):
         joy=id
-        origin=p if p.distance_to(HOME)>=60 else HOME
+        origin=p if p.distance_to(h)>=60 else h
         game.stick=((p-origin)/69).limit_length()
     else:look=id
 
@@ -416,7 +437,7 @@ func hints(g):
         draw_multiline_string(font,Vector2(320,y0+26),shown,HORIZONTAL_ALIGNMENT_LEFT,640,20,-1,white)
     if g.thought_time>0:
         var a=clampf(g.thought_time,0.,1.)*clampf((6.-g.thought_time)*1.5,0.,1.)
-        center("«"+g.thought+"»",222 if g.mode=="game" else 200,21,Color(.85,.92,1.,a*.9))
+        center("«"+g.thought+"»",252 if g.mode=="game" else 200,21,Color(.85,.92,1.,a*.9))
 
 func note_page(i):
     shade(Color("030709dd"))

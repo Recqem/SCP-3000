@@ -17,18 +17,18 @@ func build(skin_mat):
     var fan=SurfaceTool.new()
     fan.begin(Mesh.PRIMITIVE_TRIANGLES)
     var rays=10
-    # Root at the origin, membrane spreading back (+x) and out (+z).
+    # Root at the origin; the membrane fans back (+x) and down (-y), cupped slightly outward (+z).
     for i in rays:
-        var a0=lerpf(.15,1.35,float(i)/rays)
-        var a1=lerpf(.15,1.35,float(i+1)/rays)
-        var l0=.24*(1.-.35*float(i)/rays)
-        var l1=.24*(1.-.35*float(i+1)/rays)
+        var a0=lerpf(-.25,1.25,float(i)/rays)
+        var a1=lerpf(-.25,1.25,float(i+1)/rays)
+        var l0=.27*(1.-.4*float(i)/rays)
+        var l1=.27*(1.-.4*float(i+1)/rays)
         fan.set_uv(Vector2(float(i)/rays+.05,0.))
         fan.add_vertex(Vector3.ZERO)
         fan.set_uv(Vector2(float(i)/rays,1.))
-        fan.add_vertex(Vector3(cos(a0)*l0,-.02*sin(a0*2.),sin(a0)*l0*.55))
+        fan.add_vertex(Vector3(cos(a0)*l0,-sin(a0)*l0*.85,.09*l0+.03*sin(a0*3.)))
         fan.set_uv(Vector2(float(i+1)/rays,1.))
-        fan.add_vertex(Vector3(cos(a1)*l1,-.02*sin(a1*2.),sin(a1)*l1*.55))
+        fan.add_vertex(Vector3(cos(a1)*l1,-sin(a1)*l1*.85,.09*l1+.03*sin(a1*3.)))
     fan.generate_normals()
     var shape=fan.commit()
     for s in [1,-1]:
@@ -86,8 +86,8 @@ func animate(dt:float,phase:float,drive:float,jaw:float):
         fins[i].position=place(.31,Vector3(0,-.11,.135*s))
         fins[i].basis=Basis(t,Vector3.UP,t.cross(Vector3.UP))
         # Flap slowly; fold back along the flank when it sprints.
-        var beat=sin(phase*3.1+i*.5)*(.35+.25*drive)
-        fins[i].rotate_object_local(Vector3.RIGHT,(beat-.25)*s)
+        var beat=sin(phase*3.1+i*.5)*(.22+.2*drive)
+        fins[i].rotate_object_local(Vector3.RIGHT,(beat+.35)*s)
         fins[i].rotate_object_local(Vector3.UP,-.5*drive*s)
     tendrils(dt,phase,jaw)
 

@@ -9,7 +9,7 @@ void fragment(){
     float tear=fract(sin(floor(fan.x*23.)*91.7)*4375.)*.18;
     if(fan.y>.96-tear)discard;
     vec3 membrane=mix(vec3(.05,.13,.11),vec3(.13,.24,.2),fan.y);
-    ALBEDO=membrane*(1.+.6*rays)*(.8+.2*sin(fan.y*40.));
+    ALBEDO=membrane*(1.+.6*rays);
     ROUGHNESS=.38;
     SPECULAR=.5;
     BACKLIGHT=vec3(.12,.3,.22)*(1.-rays*.6);

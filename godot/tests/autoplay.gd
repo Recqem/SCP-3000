@@ -13,6 +13,7 @@ var states={}
 var last_state=""
 var notes_plan=[]
 var errors=0
+var aligned=false
 func _initialize():
     var args=OS.get_cmdline_user_args()
     if args.size()>0:ending=args[0]
@@ -27,17 +28,18 @@ func _initialize():
 func say(s):
     print("[%6.1f] %s"%[t,s])
 
-func seek(target:Vector3,dt):
+func seek(target:Vector3,dt,direct=false):
     var p=Vector2(g.craft.position.x,g.craft.position.z)
     var goal=Vector2(target.x,target.z)
-    var w=g.route.waypoint(p,goal,dt)
+    var w=goal if direct else g.route.waypoint(p,goal,dt)
     var leg=Vector3(w.x-p.x,0,w.y-p.y)
     g.yaw=rotate_toward(g.yaw,atan2(-leg.x,-leg.z),dt*1.6)
     var facing=cos(atan2(-leg.x,-leg.z)-g.yaw)
-    g.stick=Vector2(0,-clampf(leg.length()/6.,.25,.8)*maxf(0.,facing))
+    g.stick=Vector2(0,-clampf(leg.length()/6.,.12,.8)*(maxf(0.,facing-.6)/.4))
     g.dive_axis=clampi(roundi((target.y-g.craft.position.y)*.8),-1,1)
 
 func finish(code):
+    if g.perf_n>0:say("game scripts per physics frame (this machine): avg %.2f ms, max %.2f ms over %d frames"%[g.perf_sum/g.perf_n,g.perf_max,g.perf_n])
     say("beast states seen: %s"%str(states.keys()))
     say("clarity=%.2f found=%s endings=%s"%[g.mind.clarity,str(g.found.keys()),str(g.endings_seen.keys())])
     quit(code)
@@ -104,7 +106,16 @@ func _process(dt):
                     notes_plan.pop_front()
                     return false
                 g.auto_helm=false
-                seek(g.ocean.notes[i].position,dt)
+                var at=g.ocean.notes[i].position
+                # The grotto opens to the east: line up with the mouth first.
+                var mouth=g.ocean.GROTTO+Vector3(13,1,0)
+                if i!=2 and Vector2(g.craft.position.x-g.ocean.GROTTO.x,g.craft.position.z-g.ocean.GROTTO.z).length()<11.:
+                    seek(mouth+Vector3(3,0,0),dt,true)
+                elif i==2 and not g.in_grotto() and not aligned:
+                    seek(mouth,dt)
+                    if Vector2(g.craft.position.x-mouth.x,g.craft.position.z-mouth.z).length()<2.:aligned=true
+                else:
+                    seek(at,dt,i==2)
             elif g.stage<3 and d<=7.5:
                 g.auto_helm=false
                 if quiet:

@@ -24,8 +24,11 @@ void fragment(){
     ALBEDO=mix(ALBEDO,vec3(.27,.12,.1)*(.7+.6*detail.g),patchy*.55);
     ROUGHNESS=.66+.28*top;
     SPECULAR=.3+.25*(1.-top);
-    float spot=step(.93,fract(sin(dot(floor(wp*3.),vec3(12.9,78.2,37.7)))*43758.5));
-    EMISSION=vec3(.05,.75,.6)*spot*glow*(1.-top);
+    // Small round colonies of glowing bacteria in the sheltered rock.
+    vec3 cell=floor(wp*7.);
+    float pick=step(.86,fract(sin(dot(cell,vec3(12.9,78.2,37.7)))*43758.5));
+    float dotm=1.-smoothstep(.12,.3,length(fract(wp*7.)-.5));
+    EMISSION=vec3(.04,.55,.45)*pick*dotm*glow*(1.-top)*.7;
     float bump=stone.g*.032+detail.g*.014+.001*strata;
     vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
     vec3 a=cross(dy,NORMAL),b=cross(NORMAL,dx);

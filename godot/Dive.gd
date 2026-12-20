@@ -616,7 +616,20 @@ func _notification(what):
     if what==NOTIFICATION_APPLICATION_PAUSED and mode in ["game","cabin"] and launched:
         action("pause")
 
+# Script cost per physics frame (for tests and the optional overlay).
+var perf_sum=0.0
+var perf_n=0
+var perf_max=0.0
 func _physics_process(dt):
+    var t0=Time.get_ticks_usec()
+    step_frame(dt)
+    var ms=(Time.get_ticks_usec()-t0)/1000.
+    if mode=="game":
+        perf_sum+=ms
+        perf_n+=1
+        perf_max=maxf(perf_max,ms)
+
+func step_frame(dt):
     hud.queue_redraw()
     if mode=="comic":
         comic_time+=dt

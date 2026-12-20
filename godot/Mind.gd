@@ -38,7 +38,7 @@ func update(g,dt:float):
     var aware=g.beast.state not in ["Патруль","Засада"]
     var loss=near*(.009 if aware else .003)
     if g.beast.state=="Взгляд":loss+=.028
-    if g.beast.state=="Наблюдение" and d<22.:loss+=.006
+    if g.beast.state=="Наблюдение" and d<22.:loss+=.004
     if not g.lamp:loss+=.0012
     if g.emergency.state!="ok" or g.emergency.open_leaks()>0:loss+=.003
     if g.emergency.water>.3:loss+=.004
@@ -103,7 +103,7 @@ func apply(pass_mat:ShaderMaterial):
     var lateral=Vector3(.6,0,0)
     pass_mat.set_shader_parameter("ghost_a",ghost_at+lateral)
     pass_mat.set_shader_parameter("ghost_b",ghost_at-lateral)
-    pass_mat.set_shader_parameter("ghost_pulse",ghost*.55)
+    pass_mat.set_shader_parameter("ghost_pulse",ghost*.8)
 
 # Memory gaps: letters drop out of remembered text as clarity falls. Changes slowly.
 func garble(text:String,seed_shift:int=0)->String:

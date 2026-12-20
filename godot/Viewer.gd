@@ -92,8 +92,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 var diagram=Control.new()
 var rig=preload("res://Spine.gd").new()
+var fins=preload("res://Appendages.gd").new()
 func setup_rig():
     model.add_child(rig)
+    model.add_child(fins)
+    fins.build(null)
     $UI.add_child(diagram)
     diagram.mouse_filter=Control.MOUSE_FILTER_IGNORE
     diagram.visible=false
@@ -103,11 +106,14 @@ func setup_rig():
     toggle.custom_minimum_size=Vector2(254,66)
     toggle.add_theme_font_size_override("font_size",25)
     toggle.toggle_mode=true
-    toggle.text="Скелет  /  41"
+    toggle.text="Скелет  /  %d"%rig.get_bone_count()
     toggle.toggled.connect(func(on):diagram.visible=on)
     $UI.add_child(toggle)
 
-func _process(_dt):
+var clock=0.0
+func _process(dt):
+    clock+=dt
+    fins.animate(dt,clock,0.,.1)
     if diagram.visible:diagram.queue_redraw()
 
 func draw_rig():
@@ -124,3 +130,6 @@ func draw_rig():
         var end=$Camera.unproject_position(model.to_global(Vector3(-.69,-.18,0)))
         diagram.draw_line(hinge,end,Color("ffb658"),5.,true)
         diagram.draw_circle(hinge,7,Color("ffcb6f"))
+        for i in range(41,rig.get_bone_count()):
+            var at=$Camera.unproject_position(model.to_global(rig.get_bone_global_pose(i).origin))
+            diagram.draw_circle(at,6,Color("7dffb0") if i<43 else Color("9ad0ff"))
