@@ -25,7 +25,7 @@ const IDLE_BEFORE_AUTO_ROTATE := 3.0
 
 var _yaw := 0.6
 var _pitch := -0.15
-var _distance := 2.4
+var _distance := 1.9
 var _touches := {}
 var _pinch_start := 0.0
 var _distance_at_pinch := 0.0

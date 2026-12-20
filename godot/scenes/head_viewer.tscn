@@ -76,7 +76,7 @@ color_ramp = SubResource("Grad_snow")
 [node name="CameraPitch" type="Node3D" parent="CameraYaw"]
 
 [node name="Camera3D" type="Camera3D" parent="CameraYaw/CameraPitch"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.9)
 current = true
 fov = 55.0
 near = 0.05
