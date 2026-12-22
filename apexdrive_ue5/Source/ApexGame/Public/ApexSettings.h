@@ -1,0 +1,83 @@
+﻿#pragma once
+#include "CoreMinimal.h"
+#include "CarState.h"
+#include "GameFramework/SaveGame.h"
+#include "GraphicsProfiles.h"
+#include "InputCoreTypes.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "VehicleSim.h"
+#include "ApexSettings.generated.h"
+
+UENUM()
+enum class EApexAction : uint8
+{
+	Throttle, Brake, SteerLeft, SteerRight, Handbrake, Clutch, ShiftUp, ShiftDown, Camera, LookBack, Reset, Headlights,
+	Photo, Replay, Pause, Count
+};
+
+USTRUCT()
+struct FApexSavedCar
+{
+	GENERATED_BODY()
+	UPROPERTY() FString Id;
+	UPROPERTY() TArray<int32> Parts;      // engine, tires, brakes, weight, gearbox, aero
+	UPROPERTY() TArray<double> Setup;     // finalDriveScale, brakeBias, camberGrip
+	UPROPERTY() FLinearColor Paint = FLinearColor::Red;
+	UPROPERTY() float Metallic = 0.6f;
+	UPROPERTY() float Roughness = 0.25f;
+	UPROPERTY() int32 Livery = 0;
+};
+
+UCLASS()
+class APEXGAME_API UApexSave : public USaveGame
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY() int32 Version = 1;
+	UPROPERTY() int32 Money = 0;
+	UPROPERTY() int32 Xp = 0;
+	UPROPERTY() FString Current;
+	UPROPERTY() TArray<FApexSavedCar> Cars;
+	UPROPERTY() TArray<int32> Graphics;
+	UPROPERTY() TArray<FKey> Keys;        // по 2 на действие
+	UPROPERTY() TArray<bool> Assists;
+	UPROPERTY() float FfbStrength = 0.7f;
+	UPROPERTY() bool bInvertWheelForce = false;
+};
+
+// Профиль игрока, графика, управление. Живёт весь сеанс.
+UCLASS()
+class APEXGAME_API UApexSettings : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+	void Save() const;
+	void ApplyGraphics();
+	void SetProfile(apex::Quality Quality);
+	void DetectCaps();
+	void ResetKeys();
+	bool Rebind(EApexAction Action, const FKey& Key); // клавиатура и геймпад — отдельные слоты
+	const FKey& GetKey(EApexAction Action, bool bGamepad) const { return Keys[int32(Action) * 2 + (bGamepad ? 1 : 0)]; }
+	static FString ActionName(EApexAction Action);
+	apex::OwnedCar& CurrentCar() { return Profile.cars[Profile.current]; }
+
+	apex::Profile Profile;
+	apex::GraphicsSettings Graphics;
+	apex::GpuCaps Caps;
+	apex::Quality LastProfile = apex::Quality::High;
+	apex::Assists Assists;
+	TArray<FKey> Keys;
+	float FfbStrength = 0.7f;
+	bool bInvertWheelForce = false;
+	TArray<FString> Notes;        // что было урезано и почему
+	TArray<FString> MissingCVars; // переменные, которых нет в этой версии движка
+
+private:
+	bool Load();
+	void ApplyUpscaler();
+};
+
+struct FApexVideoMemory { double UsedMb = 0, BudgetMb = 0, DedicatedMb = 0; bool bValid = false; };
+namespace ApexUE { FApexVideoMemory QueryVideoMemory(); }

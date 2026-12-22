@@ -1,0 +1,20 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.7",
+	"Category": "Racing",
+	"Description": "Apex Drive 2.0 PC Edition",
+	"Modules": [
+		{ "Name": "ApexCore", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ApexGame", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "ProceduralMeshComponent", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "DLSS", "Enabled": true, "Optional": true, "PlatformAllowList": [ "Win64" ] },
+		{ "Name": "StreamlineCore", "Enabled": true, "Optional": true, "PlatformAllowList": [ "Win64" ] },
+		{ "Name": "StreamlineDLSSG", "Enabled": true, "Optional": true, "PlatformAllowList": [ "Win64" ] },
+		{ "Name": "FSR", "Enabled": true, "Optional": true, "PlatformAllowList": [ "Win64" ] },
+		{ "Name": "XeSS", "Enabled": true, "Optional": true, "PlatformAllowList": [ "Win64" ] }
+	]
+}

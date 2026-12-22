@@ -1,0 +1,9 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/Out/
+.vs/
+*.sln
+Plugins/
+ApexDrive_UE5_Source.zip
