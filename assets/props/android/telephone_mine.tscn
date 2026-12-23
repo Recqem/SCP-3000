@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/props/android/telephone_mine.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="TelephoneMine" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(2.1, 5.4)
+cull_distance = 17.4
+
+[node name="Model" parent="." instance=ExtResource("1")]

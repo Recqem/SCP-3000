@@ -1,0 +1,48 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/player/arms/player_arms_pc.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/player_arms.gd" id="2"]
+[ext_resource type="PackedScene" path="res://assets/player/arms/pc/flashlight.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://assets/player/arms/pc/wristwatch.tscn" id="4"]
+
+[node name="PlayerArms" type="Node3D"]
+script = ExtResource("2")
+lod = 0
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="FlashlightSocket" type="BoneAttachment3D" parent="."]
+bone_name = "grip_L"
+bone_idx = 20
+use_external_skeleton = true
+external_skeleton = NodePath("../Model/PlayerArms/Skeleton3D")
+
+[node name="Flashlight" parent="FlashlightSocket" instance=ExtResource("3")]
+transform = Transform3D(0, 0.970296, 0.241922, -3.42285e-08, 0.241922, -0.970296, -1, -8.28063e-09, 3.32118e-08, 3.09944e-09, 4.01919e-08, -3.60225e-08)
+
+[node name="Beam" type="SpotLight3D" parent="FlashlightSocket/Flashlight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.098, -0.1)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 5.0
+spot_range = 14.0
+spot_angle = 27.0
+spot_angle_attenuation = 0.7
+shadow_enabled = true
+
+[node name="WatchSocket" type="BoneAttachment3D" parent="."]
+bone_name = "wristtwist_L"
+bone_idx = 3
+use_external_skeleton = true
+external_skeleton = NodePath("../Model/PlayerArms/Skeleton3D")
+
+[node name="Wristwatch" parent="WatchSocket" instance=ExtResource("4")]
+transform = Transform3D(1.11022e-16, 0, 1, 1, 3.42285e-08, -1.11022e-16, -3.42285e-08, 1, 3.80013e-24, 7.15256e-09, 0.00700001, 0.059)
+
+[node name="ItemSocket" type="BoneAttachment3D" parent="."]
+bone_name = "grip_R"
+bone_idx = 41
+use_external_skeleton = true
+external_skeleton = NodePath("../Model/PlayerArms/Skeleton3D")
+
+[node name="Item" type="Marker3D" parent="ItemSocket"]
+transform = Transform3D(0, -1, 0, 3.42285e-08, 0, -1, 1, 0, 3.42285e-08, -3.09944e-09, 4.01919e-08, -3.60225e-08)

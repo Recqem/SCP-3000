@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/machinery/pc/valve_lever.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="ValveLever" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(3.7, 9.6)
+cull_distance = 30.8
+
+[node name="Model" parent="." instance=ExtResource("1")]
