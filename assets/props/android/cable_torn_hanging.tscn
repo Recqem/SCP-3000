@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/props/android/cable_torn_hanging.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="CableTorn" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(2.8, 7.2)
+cull_distance = 23.1
+
+[node name="Model" parent="." instance=ExtResource("1")]

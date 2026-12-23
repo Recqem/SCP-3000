@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/props/pc/pipe_broken_1m.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="PipeBroken" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(4.9, 12.8)
+cull_distance = 40.9
+
+[node name="Model" parent="." instance=ExtResource("1")]

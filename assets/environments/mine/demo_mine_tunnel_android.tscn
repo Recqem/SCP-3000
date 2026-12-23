@@ -1,0 +1,241 @@
+[gd_scene load_steps=34 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/tunnel_segment_4m_a.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/tunnel_segment_4m_b.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/rail_straight_2m.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/rail_broken.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/timber_frame.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/timber_lagging_1m.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://assets/machinery/android/minecart.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/tunnel_collapse.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/rock_rubble.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/rock_medium_a.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/rock_medium_b.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/rock_small.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/timber_broken.tscn" id="13"]
+[ext_resource type="PackedScene" path="res://assets/props/android/pipe_straight_2m.tscn" id="14"]
+[ext_resource type="PackedScene" path="res://assets/machinery/android/valve_wheel.tscn" id="15"]
+[ext_resource type="PackedScene" path="res://assets/props/android/cable_bundle_3m.tscn" id="16"]
+[ext_resource type="PackedScene" path="res://assets/props/android/cable_torn_hanging.tscn" id="17"]
+[ext_resource type="PackedScene" path="res://assets/props/android/chain_hanging_1_5m.tscn" id="18"]
+[ext_resource type="PackedScene" path="res://assets/props/android/lamp_bulkhead_cage.tscn" id="19"]
+[ext_resource type="PackedScene" path="res://assets/props/android/lamp_fluorescent.tscn" id="20"]
+[ext_resource type="PackedScene" path="res://assets/machinery/android/electrical_panel.tscn" id="21"]
+[ext_resource type="PackedScene" path="res://assets/props/android/telephone_mine.tscn" id="22"]
+[ext_resource type="PackedScene" path="res://assets/props/android/loudspeaker.tscn" id="23"]
+[ext_resource type="PackedScene" path="res://assets/props/android/barrel.tscn" id="24"]
+[ext_resource type="PackedScene" path="res://assets/props/android/crate_explosives.tscn" id="25"]
+[ext_resource type="PackedScene" path="res://assets/props/android/cable_coil.tscn" id="26"]
+[ext_resource type="PackedScene" path="res://assets/props/android/chain_pile.tscn" id="27"]
+[ext_resource type="PackedScene" path="res://assets/props/android/radiometer.tscn" id="28"]
+[ext_resource type="PackedScene" path="res://assets/props/android/lamp_floor_work.tscn" id="29"]
+[ext_resource type="PackedScene" path="res://assets/monsters/amphibian_miner/amphibian_miner_android.tscn" id="30"]
+[ext_resource type="PackedScene" path="res://assets/player/arms/player_arms_android.tscn" id="31"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.004, 0.006, 0.008, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.30, 0.38, 0.42, 1)
+ambient_light_energy = 0.22
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.05, 0.07, 0.075, 1)
+fog_density = 0.045
+
+[node name="DemoMineTunnel" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="tunnel_segment_4m_a_1" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="tunnel_segment_4m_b_1" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4)
+
+[node name="tunnel_segment_4m_a_2" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8)
+
+[node name="tunnel_segment_4m_b_2" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -12)
+
+[node name="rail_straight_2m_1" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)
+
+[node name="rail_straight_2m_2" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
+
+[node name="rail_straight_2m_3" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
+
+[node name="rail_straight_2m_4" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5)
+
+[node name="rail_straight_2m_5" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -7)
+
+[node name="rail_straight_2m_6" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -9)
+
+[node name="rail_broken_1" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -11)
+
+[node name="timber_frame_1" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.5)
+
+[node name="timber_frame_2" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.5)
+
+[node name="timber_frame_3" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.5)
+
+[node name="timber_frame_4" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.5)
+
+[node name="timber_frame_5" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6.5)
+
+[node name="timber_frame_6" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8.5)
+
+[node name="timber_frame_7" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10.5)
+
+[node name="timber_lagging_1m_1" parent="." instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.5)
+
+[node name="timber_lagging_1m_2" parent="." instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.5)
+
+[node name="timber_lagging_1m_3" parent="." instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6.5)
+
+[node name="minecart_1" parent="." instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.6)
+
+[node name="tunnel_collapse_1" parent="." instance=ExtResource("8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -13.2)
+
+[node name="rock_rubble_1" parent="." instance=ExtResource("9")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0, -10.3)
+
+[node name="rock_medium_a_1" parent="." instance=ExtResource("10")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0, -3.6)
+
+[node name="rock_medium_b_1" parent="." instance=ExtResource("11")]
+transform = Transform3D(0.5, 0, 0.86603, 0, 1, 0, -0.86603, 0, 0.5, -1.05, 0, -6.2)
+
+[node name="rock_small_1" parent="." instance=ExtResource("12")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.03, -1.9)
+
+[node name="timber_broken_1" parent="." instance=ExtResource("13")]
+transform = Transform3D(0.76604, 0, 0.64279, 0, 1, 0, -0.64279, 0, 0.76604, 0.55, 0.05, -9.6)
+
+[node name="pipe_straight_2m_1" parent="." instance=ExtResource("14")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.13, 1.62, 1)
+
+[node name="pipe_straight_2m_2" parent="." instance=ExtResource("14")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.13, 1.62, -1)
+
+[node name="pipe_straight_2m_3" parent="." instance=ExtResource("14")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.13, 1.62, -3)
+
+[node name="pipe_straight_2m_4" parent="." instance=ExtResource("14")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.13, 1.62, -5)
+
+[node name="valve_wheel_1" parent="." instance=ExtResource("15")]
+transform = Transform3D(6.1232e-17, 0, 1, 0, 1, 0, -1, 0, 6.1232e-17, -1.05, 0.95, -2.5)
+
+[node name="cable_bundle_3m_1" parent="." instance=ExtResource("16")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.02, 1.78, 0.5)
+
+[node name="cable_bundle_3m_2" parent="." instance=ExtResource("16")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.02, 1.78, -2.5)
+
+[node name="cable_bundle_3m_3" parent="." instance=ExtResource("16")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.02, 1.78, -5.5)
+
+[node name="cable_torn_hanging_1" parent="." instance=ExtResource("17")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.1, -7.6)
+
+[node name="chain_hanging_1_5m_1" parent="." instance=ExtResource("18")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.45, 2.1, -6.5)
+
+[node name="lamp_bulkhead_cage_1" parent="." instance=ExtResource("19")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, -1.5)
+
+[node name="lamp_bulkhead_cage_2" parent="." instance=ExtResource("19")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, -7.5)
+
+[node name="lamp_fluorescent_1" parent="." instance=ExtResource("20")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 2.15, -4.6)
+
+[node name="electrical_panel_1" parent="." instance=ExtResource("21")]
+transform = Transform3D(6.1232e-17, 0, 1, 0, 1, 0, -1, 0, 6.1232e-17, 1.08, 0.95, -0.3)
+
+[node name="telephone_mine_1" parent="." instance=ExtResource("22")]
+transform = Transform3D(6.1232e-17, 0, 1, 0, 1, 0, -1, 0, 6.1232e-17, 1.13, 1.35, -1.5)
+
+[node name="loudspeaker_1" parent="." instance=ExtResource("23")]
+transform = Transform3D(6.1232e-17, 0, -1, 0, 1, 0, 1, 0, 6.1232e-17, -1.02, 1.95, -0.5)
+
+[node name="barrel_1" parent="." instance=ExtResource("24")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 0.03, 0.4)
+
+[node name="crate_explosives_1" parent="." instance=ExtResource("25")]
+transform = Transform3D(0.25882, 0, 0.96593, 0, 1, 0, -0.96593, 0, 0.25882, -0.93, 0.04, -0.7)
+
+[node name="crate_explosives_2" parent="." instance=ExtResource("25")]
+transform = Transform3D(0.13917, 0, 0.99027, 0, 1, 0, -0.99027, 0, 0.13917, -0.93, 0.32, -0.68)
+
+[node name="cable_coil_1" parent="." instance=ExtResource("26")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0.05, 0.6)
+
+[node name="chain_pile_1" parent="." instance=ExtResource("27")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 0.06, -2.7)
+
+[node name="radiometer_1" parent="." instance=ExtResource("28")]
+transform = Transform3D(0.34202, 0, -0.93969, 0, 1, 0, 0.93969, 0, 0.34202, -0.93, 0.6, -0.7)
+
+[node name="lamp_floor_work_1" parent="." instance=ExtResource("29")]
+transform = Transform3D(-0.93969, 0, 0.34202, 0, 1, 0, -0.34202, 0, -0.93969, 0.85, 0.04, -8.7)
+
+[node name="Light1" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.93, -1.5)
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 2.4
+omni_range = 6.5
+shadow_enabled = false
+
+[node name="Light2" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.93, -7.5)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 1.7
+omni_range = 6
+shadow_enabled = false
+
+[node name="Light3" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 2, -4.6)
+light_color = Color(0.72, 0.95, 0.85, 1)
+light_energy = 1.0
+omni_range = 4.5
+shadow_enabled = false
+
+[node name="Light4" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.38, -9.2)
+light_color = Color(1, 0.85, 0.6, 1)
+light_energy = 1.6
+omni_range = 5
+shadow_enabled = false
+
+[node name="Miner" parent="." instance=ExtResource("30")]
+transform = Transform3D(-1, 0, 1.2246e-16, 0, 1, 0, -1.2246e-16, 0, -1, -0.05, 0.17, -8.6)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.99939, -0.0042532, 0.034639, 0, 0.99255, 0.12187, -0.034899, -0.1218, 0.99194, 0.15, 1.55, 1.7)
+current = true
+fov = 75.0
+near = 0.03
+
+[node name="PlayerArms" parent="Camera3D" instance=ExtResource("31")]

@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/props/pc/pipe_tee.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="PipeTee" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(4.0, 10.3)
+cull_distance = 33.1
+
+[node name="Model" parent="." instance=ExtResource("1")]

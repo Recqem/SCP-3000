@@ -1,0 +1,10 @@
+__pycache__/
+*.import
+.godot/
+*.uid
+assets/monsters/*/*_pc_*.jpg
+assets/monsters/*/*_pc_*.png
+assets/monsters/*/*_android_*.jpg
+assets/monsters/*/*_android_*.png
+assets/player/arms/*_pc_*.jpg
+assets/player/arms/*_android_*.jpg

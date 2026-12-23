@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/environments/mine/android/timber_broken.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="TimberBroken" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(3.9, 10.0)
+cull_distance = 32.1
+
+[node name="Model" parent="." instance=ExtResource("1")]
