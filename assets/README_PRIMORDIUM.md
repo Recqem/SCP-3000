@@ -9,6 +9,7 @@
 - Везде брать `.tscn`, а не `.glb`: в сцене уже настроены LOD (`scripts/lod_group.gd`). `pc` — текстуры 2048, `android` — 1024.
 - Для 3D-текстур в импорте включить **VRAM Compressed** (Android: ETC2/ASTC, в Project Settings → Rendering → Textures). Без сжатия демо-сцена занимает 635 МБ (PC) и 163 МБ (Android) видеопамяти.
 - На Android держать 1–2 источника света без теней рядом с игроком. Демо Android: около 102 тыс. треугольников и 172 вызова отрисовки в кадре.
+- Демо ПК: тени дают только фонарь игрока и первая лампа, до 840 тыс. треугольников и 1450 вызовов отрисовки в кадре. Каждая лампа с тенями заметно добавляет нагрузку.
 
 ## Монстр: `monsters/amphibian_miner/amphibian_miner_{pc,android}.tscn`
 CharacterBody3D, 95 костей. Клипы: Idle, Walk, Crawl, Run, Attack, Listen, Investigate, Scream, Bite, Climb, Stun. Смещения корня нет: двигать тело кодом. Скорость шага, моменты удара и крика — в `animations/amphibian_miner/clips.json`.

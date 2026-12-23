@@ -61,6 +61,8 @@ def build(OUT,TD,lod=0,arm=None):
     # gear: helmet + lamp follow the head, belt set follows the pelvis, cable follows skin
     z=np.load(f'{OUT}/lo_gear.npz'); v,f,I=z['v'],z['f'],z['mat']-10; vi=np.zeros(len(v),int); vi[f.ravel()]=np.repeat(I,3); W=np.zeros((len(v),len(rig.NAMES))); W[np.isin(vi,(0,1,5)),rig.IX['head']]=1
     pw=lambda X,s1:np.stack([1-s1,s1],1); m=np.isin(vi,(2,3)); W[m,rig.IX['pelvis']]=.65; W[m,rig.IX['spine1']]=.35
+    from scipy.spatial import cKDTree; m=vi==3; cz=np.load(f'{OUT}/lo_cloth.npz'); D_,K_=cKDTree(cz['v']).query(v[m],k=24); g_=1/(D_+.004)**2; g_/=g_.sum(1,keepdims=True); bw=(w['c'][K_]*g_[...,None]).sum(1)      # belt follows the cloth under it
+    D_,K_=cKDTree(v[m]).query(v[m],k=28); bw=bw[K_].mean(1); W[m]=bw/bw.sum(1,keepdims=True)
     m=vi==4; cv,_,_,cs,sl=P.cable(); from scipy.spatial import cKDTree; s=cs[cKDTree(cv).query(v[m])[1]]; wb=rig.body_weights(v[m],np.zeros((0,3),int),True); hd=s<sl+.10
     ob=np.argsort(s); ker=np.ones(30)/30; w2=wb[ob]; bk=~hd[ob]; w2[bk]=np.stack([np.convolve(np.pad(w2[bk][:,i],(15,14),'edge'),ker,'valid') for i in range(w2.shape[1])],1); wb[ob]=w2; e=sdf.smooth(.93,.98,s)[:,None]
     wb=wb*(1-e)+(rig.rigid(len(wb),'pelvis')*.65+rig.rigid(len(wb),'spine1')*.35)*e; wb[hd]=0; wb[hd,rig.IX['head']]=1; W[m]=wb
