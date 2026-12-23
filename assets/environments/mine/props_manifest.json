@@ -790,9 +790,9 @@
    -0.105
   ],
   "triangles": {
-   "LOD0": 4676,
-   "LOD1": 628,
-   "LOD2": 300
+   "LOD0": 5252,
+   "LOD1": 868,
+   "LOD2": 420
   },
   "collision_shapes": 1,
   "nodes": []

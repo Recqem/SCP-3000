@@ -180,7 +180,7 @@ def clampb(g,p,ax='y',r=PR):
 def pipe_straight_2m(): return Node('PipeStraight',lambda g:(pip(g,(0,-1,0),(0,1,0)),flange(g,(0,-.99,0),V(0,1,0),.105),flange(g,(0,.99,0),V(0,1,0),.105),clampb(g,(0,0,0)),ring(g,(0,.42,0),'y',.058,.004,'rust',O1,16,5) if K.Q<2 else 0),col=[((0,0,0),(.13,2,.13))])
 @prop(sub='props')
 def pipe_elbow():
-    def f(g): a=np.linspace(0,np.pi/2,9); R=.16; tube(g,[(R-R*np.cos(t),-.16+R*np.sin(t),0) for t in a],PR,'rust',O1,18); pip(g,(0,-.25,0),(0,-.16,0),ends=(1,0),depth=.08); pip(g,(.16,0,0),(.25,0,0),ends=(0,1),depth=.08); flange(g,(0,-.24,0),V(0,1,0),.105); flange(g,(.24,0,0),V(1,0,0),.105)
+    def f(g): a=np.linspace(0,np.pi/2,9); R=.16; tube(g,[(R-R*np.cos(t),-.16+R*np.sin(t),0) for t in a],PR,'rust',O1,18); pip(g,(0,-.25,0),(0,-.16,0),ends=(1,0),depth=.08); pip(g,(.16,0,0),(.25,0,0),ends=(0,1),depth=.08); ring(g,(0,-.16,0),'y',PR,.0055,'rust',O1,18,5); ring(g,(.16,0,0),'x',PR,.0055,'rust',O1,18,5); flange(g,(0,-.24,0),V(0,1,0),.105); flange(g,(.24,0,0),V(1,0,0),.105)
     return Node('PipeElbow',f,col=[((.06,-.07,0),(.24,.3,.2))])
 @prop(sub='props')
 def pipe_tee():

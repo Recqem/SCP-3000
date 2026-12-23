@@ -1,4 +1,5 @@
 """Stage 3: analytic baking. Every texel is projected on the high-poly field; normals/AO/cavity come from it, micro relief from 3D noise."""
+# skin colour needs CACHE/skin.npy from skin_photo.py; run uvfix.py first
 import sys,time,numpy as np,creature as C,sdf,parts as P,raster as Rz,bl
 from sdf import nfbm,nwor,smooth,field,grad
 OUT,what,S=sys.argv[1],sys.argv[2],int(sys.argv[3]); t0=time.time(); bl.reset()
@@ -45,6 +46,15 @@ def skin_height(X,fine):
     h=-.00030*w1-.00016*w2+.0015*wart*dens+.00030*gran*(.35+.65*dens)+.00012*cr
     if fine: p=nwor(X,560,141); h=h-.00010*np.clip(1-p[:,0]*2.2,0,1)+.00005*nfbm(X,900,145,2)
     return h
+_ph=None
+def photo(X,n,per=.17):
+    """log-colour detail of real hellbender skin (skin_photo.py), triplanar"""
+    global _ph
+    if _ph is None: _ph=np.load(f'{OUT}/skin.npy') if __import__('os').path.exists(f'{OUT}/skin.npy') else np.zeros((4,4,3),np.float32)
+    from scipy.ndimage import map_coordinates; T=_ph.shape[0]; w=np.abs(n)**5; w/=w.sum(1,keepdims=True); Z=X+.006*np.stack([nfbm(X,16,s,2) for s in(881,882,883)],1); o=np.zeros((len(X),3))
+    for k,(i,j) in enumerate(((1,2),(0,2),(0,1))):
+        C2=np.stack([Z[:,j]/per*T+k*271,Z[:,i]/per*T+k*97]); o+=w[:,k:k+1]*np.stack([map_coordinates(_ph[...,q],C2,order=1,mode='grid-wrap') for q in range(3)],1)
+    return o
 def skin_color(X,n,cav,A,interior,lipd):
     dors=smooth(-.55,.55,n[:,2]+.45*nfbm(X,6,201,3)); limb=smooth(.42,.15,X[:,2])
     m1=nfbm(warp(X,9,.05,205),10,211,4); m2=nfbm(warp(X,20,.02,215),34,221,3); f1=nfbm(X,260,225,2)
@@ -55,6 +65,7 @@ def skin_color(X,n,cav,A,interior,lipd):
     ex=np.maximum(smooth(.085,.03,X[:,2]),0); c=c+(srgb(120,78,64)-c)*(ex*.42)[:,None]                               # cold, bloodshot extremities
     W=warp(X,14,.03,251); v=ridge(W,21,255,2,9)**2*smooth(.55,.1,dors)+.5*ridge(W,46,257,2,9)**2*(1-dors); c=c+(srgb(74,60,82)-c)*np.clip(v*.42,0,1)[:,None]  # veins
     c*=(1+.16*f1+.10*m2)[:,None]
+    c=c*np.exp(np.clip(photo(X,n)*(1.15+.25*dors)[:,None],-1.1,.4))
     # mouth
     pk=cm(srgb(134,58,58),srgb(70,24,30),smooth(-.2,.5,nfbm(X,30,261,3))); pk=pk+(srgb(168,110,98)-pk)*(ridge(X,90,265,2,5)*.35)[:,None]; c=c+(pk-c)*interior[:,None]
     c=c+(srgb(112,46,42)-c)*(lipd*.75)[:,None]
@@ -74,6 +85,7 @@ if what in('body','head'):
     else: interior=lipd=np.zeros(len(Y))
     fine=True; amp=np.ones(len(Y))*(1-.75*interior); amp*=np.where(what=='head',.85,1)
     nn=bump(lambda q:skin_height(q,fine)*amp,Y,g,.00022 if what=='head' else .0005)
+    if what in('body','head'): pl=lambda q:.00042*np.clip(photo(q,g)@np.array([.3,.59,.11]),-.5,.4)*amp; nn=nn+bump(pl,Y,g,.0005)-g; nn/=np.linalg.norm(nn,axis=1,keepdims=True)
     hv=skin_height(Y,False); c,dirt,blk=skin_color(Y,g,cav+hv*220,A,interior,lipd)
     c*=(1+np.clip(hv*200,-.25,.25))[:,None]
     wet=smooth(-.1,.35,nfbm(Y,5,281,3)); ro=.33-.15*wet+.18*dirt+.08*nfbm(Y,120,283,2)-.10*interior-.05*blk; ro=np.clip(ro,.13,.72)
