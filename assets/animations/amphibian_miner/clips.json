@@ -1,0 +1,71 @@
+{
+ "fps": 30,
+ "root_motion": false,
+ "note": "Root never moves. Move the CharacterBody at ground_speed (scale AnimationPlayer speed with the real speed) to avoid foot sliding.",
+ "clips": {
+  "Idle": {
+   "length": 5.0,
+   "loop": true,
+   "ground_speed_mps": 0
+  },
+  "Walk": {
+   "length": 1.4,
+   "loop": true,
+   "ground_speed_mps": 0.433
+  },
+  "Crawl": {
+   "length": 1.9,
+   "loop": true,
+   "ground_speed_mps": 0.271
+  },
+  "Run": {
+   "length": 0.5,
+   "loop": true,
+   "ground_speed_mps": 3.25
+  },
+  "Attack": {
+   "length": 1.4,
+   "loop": false,
+   "ground_speed_mps": 0,
+   "hit_time": [
+    0.52,
+    0.72
+   ]
+  },
+  "Listen": {
+   "length": 3.6,
+   "loop": false,
+   "ground_speed_mps": 0
+  },
+  "Investigate": {
+   "length": 4.0,
+   "loop": true,
+   "ground_speed_mps": 0
+  },
+  "Scream": {
+   "length": 2.6,
+   "loop": false,
+   "ground_speed_mps": 0,
+   "sound_time": 0.55
+  },
+  "Bite": {
+   "length": 0.7,
+   "loop": false,
+   "ground_speed_mps": 0,
+   "hit_time": [
+    0.29,
+    0.4
+   ]
+  },
+  "Climb": {
+   "length": 1.4,
+   "loop": true,
+   "ground_speed_mps": 0.309
+  },
+  "Stun": {
+   "length": 3.4,
+   "loop": false,
+   "ground_speed_mps": 0
+  }
+ }
+}
