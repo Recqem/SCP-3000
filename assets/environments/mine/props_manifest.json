@@ -1,0 +1,1828 @@
+{
+ "rail_broken": {
+  "folder": "environments/mine",
+  "size_m": [
+   1.145,
+   0.506,
+   1.987
+  ],
+  "bounds_min": [
+   -0.515,
+   -0.03,
+   -0.987
+  ],
+  "triangles": {
+   "LOD0": 1456,
+   "LOD1": 416,
+   "LOD2": 228
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "rail_curve_30deg": {
+  "folder": "environments/mine",
+  "size_m": [
+   1.457,
+   0.207,
+   2.181
+  ],
+  "bounds_min": [
+   -0.532,
+   -0.009,
+   -1.179
+  ],
+  "triangles": {
+   "LOD0": 4340,
+   "LOD1": 988,
+   "LOD2": 420
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "RailCurve",
+    "end_offset": [
+     0.5359,
+     0,
+     -1.0
+    ],
+    "end_yaw_deg": -30,
+    "note": "starts at z=+1.0, radius 4 m, turns right"
+   }
+  ]
+ },
+ "rail_straight_2m": {
+  "folder": "environments/mine",
+  "size_m": [
+   1.075,
+   0.207,
+   2.0
+  ],
+  "bounds_min": [
+   -0.549,
+   -0.009,
+   -1.0
+  ],
+  "triangles": {
+   "LOD0": 2096,
+   "LOD1": 272,
+   "LOD2": 120
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "rock_large_a": {
+  "folder": "environments/mine",
+  "size_m": [
+   1.3,
+   0.911,
+   1.073
+  ],
+  "bounds_min": [
+   -0.494,
+   -0.02,
+   -0.482
+  ],
+  "triangles": {
+   "LOD0": 5120,
+   "LOD1": 1280,
+   "LOD2": 320
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "rock_large_b": {
+  "folder": "environments/mine",
+  "size_m": [
+   1.063,
+   1.256,
+   1.341
+  ],
+  "bounds_min": [
+   -0.538,
+   -0.02,
+   -0.726
+  ],
+  "triangles": {
+   "LOD0": 5120,
+   "LOD1": 1280,
+   "LOD2": 320
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "rock_medium_a": {
+  "folder": "environments/mine",
+  "size_m": [
+   0.586,
+   0.369,
+   0.498
+  ],
+  "bounds_min": [
+   -0.347,
+   -0.02,
+   -0.242
+  ],
+  "triangles": {
+   "LOD0": 1280,
+   "LOD1": 320,
+   "LOD2": 80
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "rock_medium_b": {
+  "folder": "environments/mine",
+  "size_m": [
+   0.455,
+   0.416,
+   0.654
+  ],
+  "bounds_min": [
+   -0.209,
+   -0.02,
+   -0.302
+  ],
+  "triangles": {
+   "LOD0": 1280,
+   "LOD1": 320,
+   "LOD2": 80
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "rock_rubble": {
+  "folder": "environments/mine",
+  "size_m": [
+   1.896,
+   0.742,
+   1.668
+  ],
+  "bounds_min": [
+   -0.962,
+   -0.047,
+   -0.915
+  ],
+  "triangles": {
+   "LOD0": 8320,
+   "LOD1": 1200,
+   "LOD2": 160
+  },
+  "collision_shapes": 2,
+  "nodes": []
+ },
+ "rock_small": {
+  "folder": "environments/mine",
+  "size_m": [
+   0.236,
+   0.139,
+   0.205
+  ],
+  "bounds_min": [
+   -0.121,
+   -0.006,
+   -0.105
+  ],
+  "triangles": {
+   "LOD0": 320,
+   "LOD1": 80,
+   "LOD2": 20
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "timber_broken": {
+  "folder": "environments/mine",
+  "size_m": [
+   1.912,
+   1.053,
+   0.939
+  ],
+  "bounds_min": [
+   -0.609,
+   -0.013,
+   -0.499
+  ],
+  "triangles": {
+   "LOD0": 1516,
+   "LOD1": 860,
+   "LOD2": 124
+  },
+  "collision_shapes": 2,
+  "nodes": []
+ },
+ "timber_frame": {
+  "folder": "environments/mine",
+  "size_m": [
+   2.62,
+   2.373,
+   0.3
+  ],
+  "bounds_min": [
+   -1.31,
+   -0.008,
+   -0.15
+  ],
+  "triangles": {
+   "LOD0": 1644,
+   "LOD1": 872,
+   "LOD2": 222
+  },
+  "collision_shapes": 3,
+  "nodes": []
+ },
+ "timber_lagging_1m": {
+  "folder": "environments/mine",
+  "size_m": [
+   2.368,
+   2.356,
+   1.049
+  ],
+  "bounds_min": [
+   -1.184,
+   0.014,
+   -0.522
+  ],
+  "triangles": {
+   "LOD0": 1056,
+   "LOD1": 1056,
+   "LOD2": 288
+  },
+  "collision_shapes": 3,
+  "nodes": []
+ },
+ "timber_prop": {
+  "folder": "environments/mine",
+  "size_m": [
+   0.421,
+   2.295,
+   0.26
+  ],
+  "bounds_min": [
+   -0.211,
+   0.0,
+   -0.13
+  ],
+  "triangles": {
+   "LOD0": 640,
+   "LOD1": 384,
+   "LOD2": 86
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "tunnel_collapse": {
+  "folder": "environments/mine",
+  "size_m": [
+   2.766,
+   2.931,
+   2.405
+  ],
+  "bounds_min": [
+   -1.455,
+   -0.053,
+   -1.206
+  ],
+  "triangles": {
+   "LOD0": 31336,
+   "LOD1": 1788,
+   "LOD2": 862
+  },
+  "collision_shapes": 2,
+  "nodes": []
+ },
+ "tunnel_segment_4m_a": {
+  "folder": "environments/mine",
+  "size_m": [
+   3.521,
+   2.822,
+   4.0
+  ],
+  "bounds_min": [
+   -1.75,
+   -0.049,
+   -2.0
+  ],
+  "triangles": {
+   "LOD0": 4896,
+   "LOD1": 1520,
+   "LOD2": 380
+  },
+  "collision_shapes": 6,
+  "nodes": []
+ },
+ "tunnel_segment_4m_b": {
+  "folder": "environments/mine",
+  "size_m": [
+   3.528,
+   2.808,
+   4.0
+  ],
+  "bounds_min": [
+   -1.76,
+   -0.044,
+   -2.0
+  ],
+  "triangles": {
+   "LOD0": 4896,
+   "LOD1": 1520,
+   "LOD2": 380
+  },
+  "collision_shapes": 6,
+  "nodes": []
+ },
+ "barrel": {
+  "folder": "props",
+  "size_m": [
+   0.588,
+   0.875,
+   0.585
+  ],
+  "bounds_min": [
+   -0.294,
+   0.0,
+   -0.292
+  ],
+  "triangles": {
+   "LOD0": 1136,
+   "LOD1": 680,
+   "LOD2": 360
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "cable_bundle_3m": {
+  "folder": "props",
+  "size_m": [
+   0.172,
+   0.254,
+   3.035
+  ],
+  "bounds_min": [
+   -0.09,
+   -0.134,
+   -1.518
+  ],
+  "triangles": {
+   "LOD0": 2572,
+   "LOD1": 1116,
+   "LOD2": 408
+  },
+  "collision_shapes": 0,
+  "nodes": []
+ },
+ "cable_coil": {
+  "folder": "props",
+  "size_m": [
+   0.969,
+   0.114,
+   0.687
+  ],
+  "bounds_min": [
+   -0.278,
+   -0.001,
+   -0.392
+  ],
+  "triangles": {
+   "LOD0": 3024,
+   "LOD1": 1248,
+   "LOD2": 370
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "cable_torn_hanging": {
+  "folder": "props",
+  "size_m": [
+   0.116,
+   1.38,
+   0.125
+  ],
+  "bounds_min": [
+   -0.081,
+   -1.36,
+   -0.087
+  ],
+  "triangles": {
+   "LOD0": 776,
+   "LOD1": 320,
+   "LOD2": 72
+  },
+  "collision_shapes": 0,
+  "nodes": []
+ },
+ "chain_hanging_1_5m": {
+  "folder": "props",
+  "size_m": [
+   0.11,
+   1.727,
+   0.09
+  ],
+  "bounds_min": [
+   -0.05,
+   -1.691,
+   -0.045
+  ],
+  "triangles": {
+   "LOD0": 7304,
+   "LOD1": 3680,
+   "LOD2": 1832
+  },
+  "collision_shapes": 0,
+  "nodes": [
+   {
+    "node": "ChainHanging/ChainSegment1",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -60,
+     60
+    ]
+   },
+   {
+    "node": "ChainHanging/ChainSegment1/ChainSegment2",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -60,
+     60
+    ]
+   },
+   {
+    "node": "ChainHanging/ChainSegment1/ChainSegment2/ChainSegment3",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -60,
+     60
+    ]
+   },
+   {
+    "node": "ChainHanging/ChainSegment1/ChainSegment2/ChainSegment3/Hook",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -180,
+     180
+    ]
+   }
+  ]
+ },
+ "chain_pile": {
+  "folder": "props",
+  "size_m": [
+   0.498,
+   0.131,
+   0.442
+  ],
+  "bounds_min": [
+   -0.242,
+   -0.008,
+   -0.242
+  ],
+  "triangles": {
+   "LOD0": 15456,
+   "LOD1": 4680,
+   "LOD2": 900
+  },
+  "collision_shapes": 0,
+  "nodes": []
+ },
+ "crate_explosives": {
+  "folder": "props",
+  "size_m": [
+   0.684,
+   0.288,
+   0.434
+  ],
+  "bounds_min": [
+   -0.342,
+   0.009,
+   -0.218
+  ],
+  "triangles": {
+   "LOD0": 1938,
+   "LOD1": 1002,
+   "LOD2": 342
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "CrateExplosives/Lid",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     110
+    ]
+   }
+  ]
+ },
+ "crate_large": {
+  "folder": "props",
+  "size_m": [
+   0.806,
+   0.794,
+   0.818
+  ],
+  "bounds_min": [
+   -0.403,
+   0.005,
+   -0.409
+  ],
+  "triangles": {
+   "LOD0": 3466,
+   "LOD1": 1674,
+   "LOD2": 410
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "door_service": {
+  "folder": "props",
+  "size_m": [
+   0.99,
+   2.02,
+   0.182
+  ],
+  "bounds_min": [
+   -0.495,
+   0.0,
+   -0.117
+  ],
+  "triangles": {
+   "LOD0": 786,
+   "LOD1": 710,
+   "LOD2": 176
+  },
+  "collision_shapes": 4,
+  "nodes": [
+   {
+    "node": "DoorService/Leaf",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     115
+    ]
+   },
+   {
+    "node": "DoorService/Leaf/Handle",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -45,
+     0
+    ]
+   }
+  ]
+ },
+ "lamp_bulkhead_cage": {
+  "folder": "props",
+  "size_m": [
+   0.34,
+   0.216,
+   0.176
+  ],
+  "bounds_min": [
+   -0.125,
+   -0.21,
+   -0.088
+  ],
+  "triangles": {
+   "LOD0": 2306,
+   "LOD1": 1198,
+   "LOD2": 704
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "LampBulkhead",
+    "light_offset": [
+     0,
+     -0.12,
+     0
+    ]
+   },
+   {
+    "node": "LampBulkhead/Bulb",
+    "note": "set emission here when the lamp is on"
+   }
+  ]
+ },
+ "lamp_floor_work": {
+  "folder": "props",
+  "size_m": [
+   0.474,
+   0.432,
+   0.397
+  ],
+  "bounds_min": [
+   -0.171,
+   0.001,
+   -0.17
+  ],
+  "triangles": {
+   "LOD0": 1016,
+   "LOD1": 686,
+   "LOD2": 344
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "LampFloor/Head",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -60,
+     90
+    ]
+   }
+  ]
+ },
+ "lamp_fluorescent": {
+  "folder": "props",
+  "size_m": [
+   0.18,
+   0.135,
+   1.3
+  ],
+  "bounds_min": [
+   -0.09,
+   -0.111,
+   -0.65
+  ],
+  "triangles": {
+   "LOD0": 1104,
+   "LOD1": 880,
+   "LOD2": 168
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "LampFluorescent",
+    "light_offset": [
+     0,
+     -0.08,
+     0
+    ]
+   }
+  ]
+ },
+ "locker_double": {
+  "folder": "props",
+  "size_m": [
+   0.818,
+   1.93,
+   0.529
+  ],
+  "bounds_min": [
+   -0.409,
+   0.0,
+   -0.289
+  ],
+  "triangles": {
+   "LOD0": 1896,
+   "LOD1": 1720,
+   "LOD2": 400
+  },
+  "collision_shapes": 7,
+  "nodes": [
+   {
+    "node": "LockerDouble/Door1",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     120
+    ]
+   },
+   {
+    "node": "LockerDouble/Door2",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     -120,
+     0
+    ]
+   }
+  ]
+ },
+ "loudspeaker": {
+  "folder": "props",
+  "size_m": [
+   0.32,
+   0.32,
+   0.367
+  ],
+  "bounds_min": [
+   -0.16,
+   -0.16,
+   -0.357
+  ],
+  "triangles": {
+   "LOD0": 756,
+   "LOD1": 468,
+   "LOD2": 270
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "pipe_broken_1m": {
+  "folder": "props",
+  "size_m": [
+   0.21,
+   0.21,
+   1.06
+  ],
+  "bounds_min": [
+   -0.105,
+   -0.105,
+   -0.549
+  ],
+  "triangles": {
+   "LOD0": 2572,
+   "LOD1": 368,
+   "LOD2": 180
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "pipe_elbow": {
+  "folder": "props",
+  "size_m": [
+   0.366,
+   0.21,
+   0.366
+  ],
+  "bounds_min": [
+   -0.105,
+   -0.105,
+   -0.105
+  ],
+  "triangles": {
+   "LOD0": 4748,
+   "LOD1": 668,
+   "LOD2": 312
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "pipe_straight_2m": {
+  "folder": "props",
+  "size_m": [
+   0.21,
+   0.21,
+   2.022
+  ],
+  "bounds_min": [
+   -0.105,
+   -0.105,
+   -1.011
+  ],
+  "triangles": {
+   "LOD0": 4916,
+   "LOD1": 644,
+   "LOD2": 268
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "pipe_tee": {
+  "folder": "props",
+  "size_m": [
+   0.366,
+   0.21,
+   0.522
+  ],
+  "bounds_min": [
+   -0.105,
+   -0.105,
+   -0.261
+  ],
+  "triangles": {
+   "LOD0": 6712,
+   "LOD1": 740,
+   "LOD2": 386
+  },
+  "collision_shapes": 1,
+  "nodes": []
+ },
+ "radio_receiver": {
+  "folder": "props",
+  "size_m": [
+   0.483,
+   0.801,
+   0.228
+  ],
+  "bounds_min": [
+   -0.22,
+   0.0,
+   -0.127
+  ],
+  "triangles": {
+   "LOD0": 1134,
+   "LOD1": 868,
+   "LOD2": 358
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "RadioReceiver/KnobVolume",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "RadioReceiver/KnobTuning",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "RadioReceiver/TuningNeedle",
+    "slide_axis": [
+     1,
+     0,
+     0
+    ],
+    "limits_m": [
+     -0.06,
+     0.09
+    ]
+   }
+  ]
+ },
+ "radiometer": {
+  "folder": "props",
+  "size_m": [
+   0.351,
+   0.292,
+   0.63
+  ],
+  "bounds_min": [
+   -0.152,
+   -0.001,
+   -0.56
+  ],
+  "triangles": {
+   "LOD0": 1472,
+   "LOD1": 855,
+   "LOD2": 363
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "Radiometer/NeedleMount/Needle",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -60,
+     60
+    ]
+   },
+   {
+    "node": "Radiometer/SelectorMount/Selector",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -120,
+     120
+    ]
+   }
+  ]
+ },
+ "shelf_metal": {
+  "folder": "props",
+  "size_m": [
+   1.08,
+   1.9,
+   0.48
+  ],
+  "bounds_min": [
+   -0.54,
+   0.0,
+   -0.24
+  ],
+  "triangles": {
+   "LOD0": 696,
+   "LOD1": 696,
+   "LOD2": 248
+  },
+  "collision_shapes": 4,
+  "nodes": []
+ },
+ "telephone_mine": {
+  "folder": "props",
+  "size_m": [
+   0.335,
+   0.656,
+   0.197
+  ],
+  "bounds_min": [
+   -0.14,
+   -0.45,
+   -0.189
+  ],
+  "triangles": {
+   "LOD0": 3688,
+   "LOD1": 1342,
+   "LOD2": 422
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "TelephoneMine/Handset",
+    "pickup": true
+   },
+   {
+    "node": "TelephoneMine/Dial",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -300,
+     0
+    ]
+   },
+   {
+    "node": "TelephoneMine/Crank",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "control_console": {
+  "folder": "machinery",
+  "size_m": [
+   1.33,
+   1.305,
+   0.645
+  ],
+  "bounds_min": [
+   -0.665,
+   0.0,
+   -0.325
+  ],
+  "triangles": {
+   "LOD0": 2268,
+   "LOD1": 1424,
+   "LOD2": 868
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "ControlConsole/LeverHoist_Mount/LeverHoist",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -35,
+     35
+    ]
+   },
+   {
+    "node": "ControlConsole/LeverBrake_Mount/LeverBrake",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -35,
+     35
+    ]
+   },
+   {
+    "node": "ControlConsole/ButtonSignal_Mount/ButtonSignal",
+    "press_axis": [
+     0,
+     -1,
+     0
+    ],
+    "travel_m": 0.008
+   },
+   {
+    "node": "ControlConsole/ButtonDown_Mount/ButtonDown",
+    "press_axis": [
+     0,
+     -1,
+     0
+    ],
+    "travel_m": 0.008
+   },
+   {
+    "node": "ControlConsole/ButtonUp_Mount/ButtonUp",
+    "press_axis": [
+     0,
+     -1,
+     0
+    ],
+    "travel_m": 0.008
+   },
+   {
+    "node": "ControlConsole/ButtonEmergency_Mount/ButtonEmergency",
+    "press_axis": [
+     0,
+     -1,
+     0
+    ],
+    "travel_m": 0.008
+   }
+  ]
+ },
+ "door_blast": {
+  "folder": "machinery",
+  "size_m": [
+   1.36,
+   2.22,
+   0.408
+  ],
+  "bounds_min": [
+   -0.68,
+   0.0,
+   -0.298
+  ],
+  "triangles": {
+   "LOD0": 6052,
+   "LOD1": 1896,
+   "LOD2": 760
+  },
+  "collision_shapes": 4,
+  "nodes": [
+   {
+    "node": "DoorBlast/Leaf",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     110
+    ]
+   },
+   {
+    "node": "DoorBlast/Leaf/WheelMount/Wheel",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     540
+    ]
+   },
+   {
+    "node": "DoorBlast/Leaf/Dog1",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -90,
+     0
+    ]
+   },
+   {
+    "node": "DoorBlast/Leaf/Dog2",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -90,
+     0
+    ]
+   },
+   {
+    "node": "DoorBlast/Leaf/Dog3",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -90,
+     0
+    ]
+   }
+  ]
+ },
+ "electrical_panel": {
+  "folder": "machinery",
+  "size_m": [
+   0.709,
+   1.652,
+   0.333
+  ],
+  "bounds_min": [
+   -0.359,
+   -0.602,
+   -0.179
+  ],
+  "triangles": {
+   "LOD0": 4464,
+   "LOD1": 3186,
+   "LOD2": 868
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "ElectricalPanel/Breaker1",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -70,
+     0
+    ]
+   },
+   {
+    "node": "ElectricalPanel/Breaker2",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -70,
+     0
+    ]
+   },
+   {
+    "node": "ElectricalPanel/Breaker3",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -70,
+     0
+    ]
+   },
+   {
+    "node": "ElectricalPanel/Door",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     125
+    ]
+   }
+  ]
+ },
+ "gas_analyzer": {
+  "folder": "machinery",
+  "size_m": [
+   0.3,
+   0.741,
+   0.144
+  ],
+  "bounds_min": [
+   -0.15,
+   -0.551,
+   -0.144
+  ],
+  "triangles": {
+   "LOD0": 1644,
+   "LOD1": 1054,
+   "LOD2": 629
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "GasAnalyzer/Needle1",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -90,
+     90
+    ]
+   },
+   {
+    "node": "GasAnalyzer/Needle2",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -90,
+     90
+    ]
+   },
+   {
+    "node": "GasAnalyzer/KnobZero",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "GasAnalyzer/KnobRange",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   }
+  ]
+ },
+ "generator": {
+  "folder": "machinery",
+  "size_m": [
+   0.7,
+   1.33,
+   2.3
+  ],
+  "bounds_min": [
+   -0.35,
+   0.0,
+   -1.15
+  ],
+  "triangles": {
+   "LOD0": 8740,
+   "LOD1": 4522,
+   "LOD2": 1474
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "Generator/Fan",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   },
+   {
+    "node": "Generator/Throttle",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -35,
+     35
+    ]
+   },
+   {
+    "node": "Generator/ButtonStart",
+    "press_axis": [
+     0,
+     0,
+     1
+    ],
+    "travel_m": 0.006
+   },
+   {
+    "node": "Generator/ButtonStop",
+    "press_axis": [
+     0,
+     0,
+     1
+    ],
+    "travel_m": 0.006
+   }
+  ]
+ },
+ "lift_cage": {
+  "folder": "machinery",
+  "size_m": [
+   1.72,
+   3.855,
+   2.05
+  ],
+  "bounds_min": [
+   -0.86,
+   -0.005,
+   -1.025
+  ],
+  "triangles": {
+   "LOD0": 7250,
+   "LOD1": 5362,
+   "LOD2": 1892
+  },
+  "collision_shapes": 8,
+  "nodes": [
+   {
+    "node": "LiftCage",
+    "note": "move the whole node along Y; rope top at 3.85 m"
+   },
+   {
+    "node": "LiftCage/GateFront_L_Mount/GateFront_L",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     100
+    ]
+   },
+   {
+    "node": "LiftCage/GateFront_R_Mount/GateFront_R",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     -100,
+     0
+    ]
+   },
+   {
+    "node": "LiftCage/GateRear_L_Mount/GateRear_L",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     -100,
+     0
+    ]
+   },
+   {
+    "node": "LiftCage/GateRear_R_Mount/GateRear_R",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     100
+    ]
+   },
+   {
+    "node": "LiftCage/ControlLever",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -40,
+     40
+    ]
+   }
+  ]
+ },
+ "minecart": {
+  "folder": "machinery",
+  "size_m": [
+   0.89,
+   1.023,
+   1.912
+  ],
+  "bounds_min": [
+   -0.445,
+   0.173,
+   -0.956
+  ],
+  "triangles": {
+   "LOD0": 10712,
+   "LOD1": 4312,
+   "LOD2": 1786
+  },
+  "collision_shapes": 5,
+  "nodes": [
+   {
+    "node": "Minecart/Axle_Front",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "node": "Minecart/Axle_Rear",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "node": "Minecart/Coupler_Front",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -20,
+     80
+    ]
+   },
+   {
+    "node": "Minecart/Coupler_Rear",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -80,
+     20
+    ]
+   },
+   {
+    "node": "Minecart/CoalLoad",
+    "optional": true
+   }
+  ]
+ },
+ "oscilloscope": {
+  "folder": "machinery",
+  "size_m": [
+   0.264,
+   0.399,
+   0.494
+  ],
+  "bounds_min": [
+   -0.132,
+   0.0,
+   -0.254
+  ],
+  "triangles": {
+   "LOD0": 2180,
+   "LOD1": 1153,
+   "LOD2": 603
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "Oscilloscope/Knob1",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "Oscilloscope/Knob2",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "Oscilloscope/Knob3",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "Oscilloscope/Knob4",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "Oscilloscope/Knob5",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "Oscilloscope/Knob6",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   },
+   {
+    "node": "Oscilloscope/Knob7",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -150,
+     150
+    ]
+   }
+  ]
+ },
+ "pump": {
+  "folder": "machinery",
+  "size_m": [
+   0.577,
+   0.682,
+   1.276
+  ],
+  "bounds_min": [
+   -0.265,
+   0.0,
+   -0.625
+  ],
+  "triangles": {
+   "LOD0": 9326,
+   "LOD1": 3310,
+   "LOD2": 1005
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "Pump/Coupling",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   },
+   {
+    "node": "Pump/Needle",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -135,
+     135
+    ]
+   }
+  ]
+ },
+ "switchboard": {
+  "folder": "machinery",
+  "size_m": [
+   1.62,
+   2.45,
+   0.622
+  ],
+  "bounds_min": [
+   -0.81,
+   0.0,
+   -0.387
+  ],
+  "triangles": {
+   "LOD0": 3756,
+   "LOD1": 2808,
+   "LOD2": 1246
+  },
+  "collision_shapes": 1,
+  "nodes": [
+   {
+    "node": "Switchboard/KnifeSwitch1",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -95,
+     0
+    ]
+   },
+   {
+    "node": "Switchboard/KnifeSwitch2",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "limits_deg": [
+     -95,
+     0
+    ]
+   },
+   {
+    "node": "Switchboard/ButtonStart",
+    "press_axis": [
+     0,
+     0,
+     1
+    ],
+    "travel_m": 0.008
+   },
+   {
+    "node": "Switchboard/ButtonStop",
+    "press_axis": [
+     0,
+     0,
+     1
+    ],
+    "travel_m": 0.008
+   },
+   {
+    "node": "Switchboard/Needle",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "limits_deg": [
+     -70,
+     70
+    ]
+   }
+  ]
+ },
+ "valve_lever": {
+  "folder": "machinery",
+  "size_m": [
+   0.2,
+   0.272,
+   0.426
+  ],
+  "bounds_min": [
+   -0.1,
+   -0.1,
+   -0.31
+  ],
+  "triangles": {
+   "LOD0": 4748,
+   "LOD1": 644,
+   "LOD2": 332
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "ValveLever/Lever",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits_deg": [
+     0,
+     90
+    ]
+   }
+  ]
+ },
+ "valve_wheel": {
+  "folder": "machinery",
+  "size_m": [
+   0.282,
+   0.51,
+   0.372
+  ],
+  "bounds_min": [
+   -0.141,
+   -0.105,
+   -0.186
+  ],
+  "triangles": {
+   "LOD0": 6470,
+   "LOD1": 1346,
+   "LOD2": 694
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "ValveWheel/Wheel",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "valve_wheel_large": {
+  "folder": "machinery",
+  "size_m": [
+   0.512,
+   0.93,
+   0.55
+  ],
+  "bounds_min": [
+   -0.256,
+   -0.19,
+   -0.275
+  ],
+  "triangles": {
+   "LOD0": 8736,
+   "LOD1": 1497,
+   "LOD2": 783
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "ValveWheelLarge/Wheel",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   }
+  ]
+ }
+}

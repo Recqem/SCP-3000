@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/environments/mine/pc/rail_curve_30deg.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="RailCurve" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(8.3, 21.6)
+cull_distance = 0
+
+[node name="Model" parent="." instance=ExtResource("1")]

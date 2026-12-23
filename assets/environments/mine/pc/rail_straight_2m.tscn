@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/environments/mine/pc/rail_straight_2m.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="RailStraight" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(7.5, 19.5)
+cull_distance = 62.5
+
+[node name="Model" parent="." instance=ExtResource("1")]

@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/machinery/android/pump.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="Pump" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(3.0, 7.7)
+cull_distance = 24.7
+
+[node name="Model" parent="." instance=ExtResource("1")]

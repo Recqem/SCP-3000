@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/machinery/pc/gas_analyzer.glb" id="1"]
+[ext_resource type="Script" path="res://assets/scripts/lod_group.gd" id="2"]
+
+[node name="GasAnalyzer" type="Node3D"]
+script = ExtResource("2")
+distances = PackedFloat32Array(4.3, 11.1)
+cull_distance = 35.7
+
+[node name="Model" parent="." instance=ExtResource("1")]
