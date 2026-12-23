@@ -790,9 +790,9 @@
    -0.105
   ],
   "triangles": {
-   "LOD0": 4748,
-   "LOD1": 668,
-   "LOD2": 312
+   "LOD0": 4676,
+   "LOD1": 628,
+   "LOD2": 300
   },
   "collision_shapes": 1,
   "nodes": []
@@ -1367,12 +1367,12 @@
   "folder": "machinery",
   "size_m": [
    1.72,
-   3.855,
+   3.857,
    2.05
   ],
   "bounds_min": [
    -0.86,
-   -0.005,
+   -0.007,
    -1.025
   ],
   "triangles": {
@@ -1817,6 +1817,102 @@
   "nodes": [
    {
     "node": "ValveWheelLarge/Wheel",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "flashlight": {
+  "folder": "player/arms",
+  "size_m": [
+   0.081,
+   0.231,
+   0.132
+  ],
+  "bounds_min": [
+   -0.04,
+   -0.093,
+   -0.098
+  ],
+  "triangles": {
+   "LOD0": 7776,
+   "LOD1": 4068,
+   "LOD2": 598
+  },
+  "collision_shapes": 2,
+  "nodes": [
+   {
+    "node": "Flashlight",
+    "light_offset": [
+     0,
+     0.098,
+     -0.1
+    ],
+    "note": "put a SpotLight3D at light_offset, it already points to -Z"
+   },
+   {
+    "node": "Flashlight/Bulb",
+    "note": "emission here when lit"
+   },
+   {
+    "node": "Flashlight/Switch",
+    "press_axis": [
+     0,
+     0,
+     -1
+    ],
+    "travel_m": 0.002
+   }
+  ]
+ },
+ "wristwatch": {
+  "folder": "player/arms",
+  "size_m": [
+   0.053,
+   0.14,
+   0.128
+  ],
+  "bounds_min": [
+   -0.024,
+   -0.122,
+   -0.064
+  ],
+  "triangles": {
+   "LOD0": 3428,
+   "LOD1": 1183,
+   "LOD2": 658
+  },
+  "collision_shapes": 0,
+  "nodes": [
+   {
+    "node": "Wristwatch/HandHour",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   },
+   {
+    "node": "Wristwatch/HandMinute",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   },
+   {
+    "node": "Wristwatch/HandSecond",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   },
+   {
+    "node": "Wristwatch/Bezel",
     "axis": [
      0.0,
      1.0,

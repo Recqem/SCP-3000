@@ -1,0 +1,94 @@
+{
+ "fps": 30,
+ "origin": "camera position, forward -Z",
+ "clips": {
+  "Idle": {
+   "length": 4.0,
+   "loop": true
+  },
+  "IdleEmpty": {
+   "length": 4.0,
+   "loop": true
+  },
+  "Walk": {
+   "length": 1.0,
+   "loop": true
+  },
+  "Run": {
+   "length": 0.66,
+   "loop": true
+  },
+  "Grab": {
+   "length": 1.4,
+   "loop": false,
+   "contact_time": 0.54,
+   "event": "attach the item to grip.R"
+  },
+  "PickUp": {
+   "length": 2.2,
+   "loop": false,
+   "contact_time": 0.74,
+   "event": "attach the item to grip.R; free it at 1.95"
+  },
+  "OpenDoor": {
+   "length": 2.0,
+   "loop": false,
+   "grip_time": 0.52,
+   "handle_turn": [
+    0.6,
+    0.8
+   ],
+   "pull": [
+    0.88,
+    1.45
+   ],
+   "release_time": 1.5
+  },
+  "TurnValveEnter": {
+   "length": 0.5,
+   "loop": false
+  },
+  "TurnValve": {
+   "length": 1.4,
+   "loop": true,
+   "turn_time": [
+    0.14,
+    0.84
+   ],
+   "turn_deg": -70.0,
+   "wheel_centre_from_camera": [
+    0,
+    -0.135,
+    -0.515
+   ],
+   "wheel_radius": 0.13,
+   "note": "wheel axis points at the camera; needs both hands, hide the flashlight or call FlashlightStow first"
+  },
+  "TurnValveExit": {
+   "length": 0.5,
+   "loop": false
+  },
+  "FlashlightToggle": {
+   "length": 0.36,
+   "loop": false,
+   "click_time": 0.1
+  },
+  "FlashlightDraw": {
+   "length": 0.6,
+   "loop": false
+  },
+  "FlashlightStow": {
+   "length": 0.5,
+   "loop": false
+  },
+  "CheckWatch": {
+   "length": 2.3,
+   "loop": false,
+   "readable": [
+    0.45,
+    1.7
+   ],
+   "note": "left hand must be empty"
+  }
+ }
+}

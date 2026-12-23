@@ -83,7 +83,7 @@ def minecart():
             for k,q in((0,pr),(1,inn)):
                 y=s*(L-(.0 if k==0 else .012)); c=V(0,y,.42+z0); T=[[c,V(q[i][0],y,q[i][1]+z0),V(q[i+1][0],y,q[i+1][1]+z0)] for i in range(len(q)-1)]+[[c,V(q[-1][0],y,q[-1][1]+z0),V(q[0][0],y,q[0][1]+z0)]]; T=np.array(T); n=np.cross(T[0,1]-T[0,0],T[0,2]-T[0,0])[1]; want=s*(1 if k==0 else -1); g.add(T if n*want>0 else T[:,::-1],'paint',BL)
         rim=[V(-W,-L,H+z0),V(W,-L,H+z0),V(W,L,H+z0),V(-W,L,H+z0)]
-        for i in range(4): p,q=rim[i],rim[(i+1)%4]; d=(q-p)/np.linalg.norm(q-p); box(g,(p+q)/2,(np.linalg.norm(q-p)+.05,.05,.035),'rust',O1,np.stack([d,np.cross(V(0,0,1),d),V(0,0,1)],1),.005)
+        for i in range(4): p,q=rim[i],rim[(i+1)%4]; d=(q-p)/np.linalg.norm(q-p); box(g,(p+q)/2,(np.linalg.norm(q-p)+(.05 if i%2==0 else -.049),.05,.035),'rust',O1,np.stack([d,np.cross(V(0,0,1),d),V(0,0,1)],1),.005)
         for y in(-.52,0,.52):                             # pressed ribs
             tube(g,[V(x*1.012,y,z+z0) for x,z in pr],.016,'paint',BL,6,flat=.6,step=1)
         for s in(-1,1):
@@ -180,11 +180,11 @@ def clampb(g,p,ax='y',r=PR):
 def pipe_straight_2m(): return Node('PipeStraight',lambda g:(pip(g,(0,-1,0),(0,1,0)),flange(g,(0,-.99,0),V(0,1,0),.105),flange(g,(0,.99,0),V(0,1,0),.105),clampb(g,(0,0,0)),ring(g,(0,.42,0),'y',.058,.004,'rust',O1,16,5) if K.Q<2 else 0),col=[((0,0,0),(.13,2,.13))])
 @prop(sub='props')
 def pipe_elbow():
-    def f(g): a=np.linspace(0,np.pi/2,9); R=.16; tube(g,[(0,-.18,0)]+[(R-R*np.cos(t),-.16+R*np.sin(t),0) for t in a]+[(.17,0,0)],PR,'rust',O1,18); pip(g,(0,-.25,0),(0,-.15,0),ends=(1,0),depth=.09); pip(g,(.15,0,0),(.25,0,0),ends=(0,1),depth=.09); flange(g,(0,-.24,0),V(0,1,0),.105); flange(g,(.24,0,0),V(1,0,0),.105)
+    def f(g): a=np.linspace(0,np.pi/2,9); R=.16; tube(g,[(R-R*np.cos(t),-.16+R*np.sin(t),0) for t in a],PR,'rust',O1,18); pip(g,(0,-.25,0),(0,-.16,0),ends=(1,0),depth=.08); pip(g,(.16,0,0),(.25,0,0),ends=(0,1),depth=.08); flange(g,(0,-.24,0),V(0,1,0),.105); flange(g,(.24,0,0),V(1,0,0),.105)
     return Node('PipeElbow',f,col=[((.06,-.07,0),(.24,.3,.2))])
 @prop(sub='props')
 def pipe_tee():
-    def f(g): pip(g,(0,-.25,0),(0,.25,0),PR*1.08,depth=.15); pip(g,(0,0,0),(.25,0,0),PR*1.08,ends=(0,1),depth=.15); [flange(g,p,d,.105) for p,d in(((0,-.24,0),V(0,1,0)),((0,.24,0),V(0,1,0)),((.24,0,0),V(1,0,0)))]; ring(g,(.055,0,0),'x',.062,.006,'rust',O1,16,5)
+    def f(g): pip(g,(0,-.25,0),(0,.25,0),PR*1.08,depth=.15); pip(g,(0,0,0),(.25,0,0),PR,ends=(0,1),depth=.15); [flange(g,p,d,.105) for p,d in(((0,-.24,0),V(0,1,0)),((0,.24,0),V(0,1,0)),((.24,0,0),V(1,0,0)))]; ring(g,(.055,0,0),'x',.062,.006,'rust',O1,16,5)
     return Node('PipeTee',f,col=[((.05,0,0),(.32,.5,.2))])
 @prop(sub='props')
 def pipe_broken_1m():
@@ -268,7 +268,7 @@ def lamp_floor_work():
 # ================================================================== electrics
 def panel_box(g,w,h,d,col,z0=0,t=.012,mat='paint'):
     """open-front cabinet, front = +Y"""
-    box(g,(0,-d/2+t/2,z0+h/2),(w,t,h),mat,col); [box(g,(s*(w/2-t/2),0,z0+h/2),(t,d,h),mat,col) for s in(-1,1)]; [box(g,(0,0,z0+z),(w,d,t),mat,col) for z in(t/2,h-t/2)]
+    box(g,(0,-d/2+t/2,z0+h/2),(w-2*t+.002,t,h-2*t+.002),mat,col); [box(g,(s*(w/2-t/2),0,z0+h/2),(t,d,h),mat,col) for s in(-1,1)]; [box(g,(0,0,z0+z),(w-2*t+.002,d-.002,t),mat,col) for z in(t/2,h-t/2)]
 def door(w,h,col,plates=(),louv=True,hs=1,handle=True,mat='paint'):
     """hinge on local x=0; the leaf extends to x=hs*w"""
     def f(g):
@@ -311,7 +311,7 @@ def switchboard():
 def generator():
     def f(g):
         for s in(-1,1): extrude(g,[(-.03,-.06),(.03,-.06),(.03,-.048),(-.018,-.048),(-.018,.048),(.03,.048),(.03,.06),(-.03,.06)],2.3,(s*.32,0,.06),np.stack([V(-s,0,0),V(0,0,1),V(0,s,0)],1),'rust')
-        [box(g,(0,y,.09),(.64,.08,.06),'rust') for y in(-1.0,-.35,.35,1.0)]
+        [box(g,(0,y,.085),(.64,.08,.06),'rust') for y in(-1.0,-.35,.35,1.0)]
         # diesel block
         box(g,(0,-.28,.46),(.40,.92,.46),'paint',GR,ch=.02); box(g,(0,-.28,.20),(.30,.86,.14),'paint',GR,ch=.03); box(g,(0,-.28,.72),(.27,.90,.10),'paint',GR,ch=.02)
         for i in range(4):
@@ -382,7 +382,7 @@ def crate_large():
         q=rng(15)
         for F in('front','back','left','right'):
             R=FACE[F]; n=R[:,2]; u=R[:,0]; c=V(0,0,S/2)
-            [box(g,c+n*(S/2-.03)+u*(-.32+.16*i),(.152,S-.04,.020),'wood',tuple([.7+.35*q.random()]*3),R,.003,grain=1) for i in range(5)]; [box(g,c+n*(S/2-.01)+V(0,0,z),(S,.09,.022),'wood',tuple([.8+.3*q.random()]*3),R,.004,grain=0) for z in(-S/2+.05,S/2-.05)]; a=1 if F in('front','left') else -1; box(g,c+n*(S/2-.01),(.085,.92,.018),'wood',tuple([.8+.3*q.random()]*3),R@rz(45*a),.004,grain=1) if K.Q<2 else 0
+            [box(g,c+n*(S/2-.03)+u*(-.32+.16*i),(.152,S-.04,.020),'wood',tuple([.7+.35*q.random()]*3),R,.003,grain=1) for i in range(5)]; [box(g,c+n*(S/2-.01)+V(0,0,z),(S if F in('front','back') else S-.044,.09,.022),'wood',tuple([.8+.3*q.random()]*3),R,.004,grain=0) for z in(-S/2+.05,S/2-.05)]; a=1 if F in('front','left') else -1; box(g,c+n*(S/2-.01),(.085,.92,.018),'wood',tuple([.8+.3*q.random()]*3),R@rz(45*a),.004,grain=1) if K.Q<2 else 0
             bolts(g,[c+n*(S/2)+u*x+V(0,0,z) for x in(-.35,.35) for z in(-.35,.35)],n,r=.005,h=.003)
         [box(g,(0,-.33+.165*i,S-.012),(S,.158,.022),'wood',tuple([.7+.35*q.random()]*3),ch=.003,grain=0) for i in range(5)]; box(g,(0,0,.03),(S-.06,S-.06,.02),'wood'); plate(g,(0,.4015,.70),.26,.065,CE['load'],FACE['front'])
     return Node('CrateLarge',f,col=[((0,0,.4),(.82,.82,.8))])
@@ -408,9 +408,9 @@ def lift_cage():
     def f(g):
         for sx in(-1,1):
             for sy in(-1,1): angle(g,V(sx*W/2,sy*D/2,0),V(sx*W/2,sy*D/2,H),.075,.008,'rust',O1,{(1,1):180,(-1,1):270,(-1,-1):0,(1,-1):90}[sx,sy])
-        for z in(.05,1.1,H-.04): [box(g,(s*(W/2-.01),0,z),(.02,D,.08),'rust') for s in(-1,1)]; 
+        for z in(.05,1.1,H-.04): [box(g,(s*(W/2-.012),0,z),(.02,D-.042,.08),'rust') for s in(-1,1)]; 
         [box(g,(0,s*(D/2-.01),z),(W,.02,.10),'rust') for s in(-1,1) for z in(.05,H-.05)]
-        [box(g,(x,0,.02),(.06,D,.05),'rust') for x in(-.5,0,.5)]; n=8; [box(g,(0,-D/2+D*(i+.5)/n,.062),(W-.03,D/n-.006,.030),'wood',tuple([.6+.3*((i*7)%5)/5]*3),ch=.004,grain=0) for i in range(n)]
+        [box(g,(x,0,.018),(.06,D-.042,.05),'rust') for x in(-.5,0,.5)]; n=8; [box(g,(0,-D/2+D*(i+.5)/n,.062),(W-.03,D/n-.006,.030),'wood',tuple([.6+.3*((i*7)%5)/5]*3),ch=.004,grain=0) for i in range(n)]
         # side sheets below, expanded mesh above
         for s in(-1,1):
             box(g,(s*(W/2-.004),0,.57),(.004,D-.06,.98),'paint',GR,ch=.001); 
@@ -478,6 +478,40 @@ def control_console():
     n.add(M('LeverHoist',.42,-.05,rotnode('LeverHoist',lev,(0,0,0),(1,0,0),[-35,35])),M('LeverBrake',-.42,-.05,rotnode('LeverBrake',lev,(0,0,0),(1,0,0),[-35,35])))
     for i,(nm,c) in enumerate((('ButtonSignal',(1.2,.8,.1)),('ButtonDown',(.9,.9,.85)),('ButtonUp',(.9,.9,.85)),('ButtonEmergency',(1.1,.1,.08)))): n.add(M(nm,.18-.12*i,-.075,Node(nm,bt(c,.030 if i==3 else .020),extra=dict(press_axis=[0,-1,0],travel_m=.008))))
     return n
+# ================================================================== player equipment
+@prop(sub='player/arms')
+def flashlight():
+    """right-angle dive/mine torch. Origin = centre of the grip, handle +Z, beam +Y"""
+    def f(g):
+        lathe(g,[(0,-.066),(.0125,-.066),(.0155,-.062),(.0155,-.052),(.0142,-.050),(.0142,.050),(.0165,.054),(.0165,.064),(0,.064)],(0,0,0),'z','rubber',O1,20)
+        [ring(g,(0,0,z),'z',.0142,.0011,'rubber',O1,20,6) for z in np.linspace(-.044,.044,12)] if K.Q<2 else 0
+        cyl(g,(0,0,-.074),(0,0,-.064),.0150,'steel',(1.5,1.15,.6),6,sq=6); ring(g,(0,-.004,-.082),'x',.009,.0016,'steel',O1,14,6)
+        cyl(g,(0,0,.060),(0,0,.096),.0185,'paint',YE,20,.003); cyl(g,(0,-.026,.098),(0,.040,.098),.0265,'paint',YE,24,.004)
+        [ring(g,(0,y,.098),'y',.0268,.0016,'paint',YE,24,6) for y in(-.014,-.006,.002,.010)] if K.Q<2 else 0
+        lathe(g,[(.0265,.036),(.034,.052),(.0385,.060),(.0385,.082),(.0365,.086),(.0315,.086),(.0310,.080)],(0,0,.098),'y','steel',(1.45,1.1,.6),28); lathe(g,[(.0312,.082),(.026,.066),(.015,.052),(.006,.047),(0,.047)],(0,0,.098),'y','steel',(2.2,2.2,2.2),24)
+        n=12; [box(g,(.0392*np.cos(a),.071,.098+.0392*np.sin(a)),(.0022,.018,.0045),'steel',(1.45,1.1,.6),ry(-np.degrees(a)),.0005) for a in np.arange(n)*2*np.pi/n] if K.Q<2 else 0
+        [tube(g,[(.036*np.cos(a),.084,.098+.036*np.sin(a)),(.030*np.cos(a),.093,.098+.030*np.sin(a)),(0,.097,.098),(-.030*np.cos(a),.093,.098-.030*np.sin(a)),(-.036*np.cos(a),.084,.098-.036*np.sin(a))],.0014,'steel',O1,6) for a in(np.pi/4,3*np.pi/4)]
+        [tube(g,[(s*.014,-.022,.080),(s*.0165,-.030,.060),(s*.0165,-.032,.0),(s*.012,-.026,-.055),(0,-.014,-.062)],.0018,'steel',O1,6) for s in(0,)]; box(g,(0,-.0275,.098),(.018,.004,.022),'steel',O1,ch=.0015); plate(g,(.0268,.004,.098),.030,.012,CE['ammo'],FACE['right']) if False else 0
+    sw=lambda g:(cyl(g,(0,0,0),(0,-.0045,0),.0062,'rubber',(5,.8,.6),12,.001))
+    return Node('Flashlight',f,extra=dict(light_offset=[0,.098,-.10],note='put a SpotLight3D at light_offset, it already points to -Z'),col=[((0,0,0),(.034,.034,.15)),((0,.02,.098),(.08,.14,.08))]).add(Node('Lens',lambda g:lathe(g,[(0,.0835),(.0315,.0835)],(0,0,.098),'y','glass',O1,24)),Node('Bulb',lambda g:lathe(g,[(0,.047),(.0035,.047),(.004,.056),(.0025,.061),(0,.062)],(0,0,.098),'y','paint',(1.3,1.25,1.1),10),extra=dict(note='emission here when lit')),Node('Switch',sw,(0,-.0290,.098),extra=dict(press_axis=[0,0,-1],travel_m=.002)))
+@prop(sub='player/arms')
+def wristwatch():
+    """big diver watch worn over the sleeve. Origin = under the case, +Z out of the dial, 12 o'clock = +Y, forearm runs along X"""
+    r0=.0600; LU=(1.0,1.35,.85)
+    def f(g):
+        lathe(g,[(0,.0),(.0225,.0),(.0240,.002),(.0240,.0095),(.0232,.0110),(.0215,.0112),(.0215,.0155),(.0205,.0165),(.0182,.0165),(.0178,.0125),(0,.0125)],(0,0,0),'z','steel',O1,32); lathe(g,[(.0177,.0126),(0,.0126)],(0,0,0),'z','rubber',(.7,.7,.7),32)
+        [box(g,(.0225*np.cos(a),.0225*np.sin(a),.0135),(.0016,.0016,.0040),'steel',O1,rz(np.degrees(a)),.0003) for a in np.arange(30)*2*np.pi/30] if K.Q<1 else 0
+        for i in range(12): a=np.pi/2-i*np.pi/6; L=.0042 if i%3==0 else .0026; box(g,(.0145*np.cos(a),.0145*np.sin(a),.0129),(L,.0014 if i%3==0 else .0008,.0005),'paint',LU,rz(np.degrees(a)),0); 
+        box(g,(.0196,0,.0168),(.0028,.0010,.0006),'paint',LU,rz(90)@I3,0) if False else 0
+        cyl(g,(.0235,0,.0060),(.0290,0,.0060),.0030,'steel',O1,12,.0006); [box(g,(.0265*1,s*.0055,.0060),(.0050,.0022,.0060),'steel',O1,ch=.0006) for s in(-1,1)]
+        for sy in(-1,1): [box(g,(sx*.0125,sy*.0245,.0035),(.0035,.0090,.0060),'steel',O1,rx(-sy*18),.0008) for sx in(-1,1)]
+        n=(30,20,12)[K.Q]; a=np.linspace(np.radians(90-24),np.radians(-270+24),n); c=V(0,0,-r0+.002); w=.0105
+        for rr,s in((r0+.0024,1),(r0,-1)): G=np.array([[c+V(x,rr*np.cos(t),rr*np.sin(t)) for x in(-w,w)] for t in a]); T=quads(G); o=((T.mean(1)-c)*[0,1,1]*np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0])).sum(); g.add(T if o*s>0 else T[:,::-1],'rubber',(1.3,.95,.75),smooth=40)
+        for x in(-w,w): G=np.array([[c+V(x,q*np.cos(t),q*np.sin(t)) for q in(r0,r0+.0024)] for t in a]); T=quads(G); o=(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0])[:,0]).sum()*np.sign(x); g.add(T if o>0 else T[:,::-1],'rubber',(1.3,.95,.75),smooth=40)
+        box(g,(0,0,c[2]-r0-.0030),(.0270,.0180,.0022),'steel',O1,ch=.0008); [ring(g,c,'x',r0+.0030,.0010,'rubber',(1.3,.95,.75),n,5)] if K.Q<1 else 0
+    hand=lambda L,w,c,z:(lambda g:(box(g,(0,L*.42,z),(w,L,.0004),'paint',c,ch=0),cyl(g,(0,0,z-.0002),(0,0,z+.0006),.0013,'steel',O1,10,0)))
+    e=lambda h:dict(period_s=h,note='clockwise = negative rotation about local +Y')
+    return Node('Wristwatch',f).add(rotnode('HandHour',hand(.0088,.0017,LU,.0133),(0,0,0),(0,0,1)),rotnode('HandMinute',hand(.0135,.0012,LU,.0140),(0,0,0),(0,0,1)),rotnode('HandSecond',hand(.0145,.0005,(1.5,.2,.1),.0147),(0,0,0),(0,0,1)),rotnode('Bezel',lambda g:box(g,(0,.0200,.0168),(.0016,.0026,.0006),'paint',(1.4,.3,.1),ch=0),(0,0,0),(0,0,1)),Node('Crystal',lambda g:lathe(g,[(.0182,.0160),(.012,.0170),(0,.0174)],(0,0,0),'z','glass',O1,24)))
 if __name__=='__main__':
     ROOT=sys.argv[1]; names=sys.argv[2:] or list(P); st={}
     for n in names:

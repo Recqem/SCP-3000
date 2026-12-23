@@ -112,7 +112,7 @@ def finish(g,occ,dirt=.35,seed=0,ao=True):
         k=o[a:b]
         if len(k)>1 and len(k)<200:
             f=k//3; D=fu[f]@fu[f].T; n=((D>=lim[k][:,None]-1e-6)*A[f][None])@fu[f]; N[k]=n/(np.linalg.norm(n,axis=1,keepdims=True)+1e-12)
-    uv=np.vstack(g.uv).reshape(-1,2); col=np.repeat(np.vstack(g.c),3,0); m=np.array(g.m)
+    uv=np.vstack(g.uv).reshape(-1,2); col=np.repeat(np.vstack(g.c),3,0); col=col/np.maximum(col.max(1,keepdims=True),1); m=np.array(g.m)
     if ao and occ is not None:
         from mathutils import Vector
         k2=np.unique(np.round(np.c_[P,N*.5],3),axis=0,return_index=True,return_inverse=True); ui,inv=k2[1],k2[2].ravel(); rn=np.random.default_rng(seed); nr=26; i=np.arange(nr)+.5; ph=np.pi*(1+5**.5)*i; z=1-i/nr; L=np.stack([np.sqrt(1-z*z)*np.cos(ph),np.sqrt(1-z*z)*np.sin(ph),z],1); a=np.zeros(len(ui)); w=L[:,2].sum()
@@ -148,7 +148,7 @@ def write(path,root,texrel,lods=(0,1,2),matdef=None,ao=True,seed=0):
     def mat(k):
         if k in mi: return mi[k]
         n=MATS[k]; d=dict(name='M_Mine_'+n.capitalize(),pbrMetallicRoughness=dict(metallicFactor=1.,roughnessFactor=1.))
-        if n=='glass': d.update(name='M_Mine_Glass',pbrMetallicRoughness=dict(baseColorFactor=[.75,.85,.80,.34],metallicFactor=0,roughnessFactor=.12),alphaMode='BLEND')
+        if n=='glass': d.update(name='M_Mine_Glass',pbrMetallicRoughness=dict(baseColorFactor=[.55,.66,.62,.16],metallicFactor=0,roughnessFactor=.12),alphaMode='BLEND')
         else:
             o=tex(f'mine_{n}_orm.jpg'); d['pbrMetallicRoughness'].update(baseColorTexture=tex(f'mine_{n}_albedo.jpg'),metallicRoughnessTexture=o); d['occlusionTexture']=dict(index=o['index']); d['normalTexture']=tex(f'mine_{n}_normal.jpg')
             if n=='decal': d['doubleSided']=False
