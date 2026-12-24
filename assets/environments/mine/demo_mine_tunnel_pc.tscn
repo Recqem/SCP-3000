@@ -213,21 +213,21 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.93, -7.5)
 light_color = Color(1, 0.72, 0.42, 1)
 light_energy = 1.7
 omni_range = 6
-shadow_enabled = true
+shadow_enabled = false
 
 [node name="Light3" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 2, -4.6)
 light_color = Color(0.72, 0.95, 0.85, 1)
 light_energy = 1.0
 omni_range = 4.5
-shadow_enabled = true
+shadow_enabled = false
 
 [node name="Light4" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.38, -9.2)
 light_color = Color(1, 0.85, 0.6, 1)
 light_energy = 1.6
 omni_range = 5
-shadow_enabled = true
+shadow_enabled = false
 
 [node name="Miner" parent="." instance=ExtResource("30")]
 transform = Transform3D(-1, 0, 1.2246e-16, 0, 1, 0, -1.2246e-16, 0, -1, -0.05, 0.17, -8.6)

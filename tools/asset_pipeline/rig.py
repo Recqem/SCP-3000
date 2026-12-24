@@ -27,6 +27,7 @@ def hops():
     for k in range(n): D=np.minimum(D,D[:,k:k+1]+D[k:k+1])
     return D
 def smooth_w(W,f,it,lam=.5):
+    if not len(f): return W
     from scipy.sparse import coo_matrix
     n=len(W); r=np.r_[f[:,0],f[:,1],f[:,2],f[:,1],f[:,2],f[:,0]]; c=np.r_[f[:,1],f[:,2],f[:,0],f[:,0],f[:,1],f[:,2]]; A=coo_matrix((np.ones(len(r)),(r,c)),shape=(n,n)).tocsr(); A.data[:]=1; d=np.maximum(np.asarray(A.sum(1)).ravel(),1)[:,None]
     for _ in range(it): W=(1-lam)*W+lam*(A@W)/d
