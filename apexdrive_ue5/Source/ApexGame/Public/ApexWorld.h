@@ -5,6 +5,7 @@
 #include "Racing.h"
 #include "ApexWorld.generated.h"
 
+class AApexSurface;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UHierarchicalInstancedStaticMeshComponent;
@@ -32,6 +33,8 @@ public:
 	double GripAt(const FVector& Location) const { return Net.GripAt(Location.X * 0.01, Location.Y * 0.01, Wetness); }
 	const apex::RacingLine& Line(int32 Road, const apex::CarSpec& Car);
 	static FString RoadName(const std::string& Id);
+
+	UPROPERTY() TObjectPtr<AApexSurface> Surface;
 
 	apex::RoadNetwork Net;
 	apex::TrafficSim Traffic;

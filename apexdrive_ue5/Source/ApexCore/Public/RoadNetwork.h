@@ -25,9 +25,13 @@ public:
 	int Find(const std::string& id) const;
 	double BaseHeight(double x, double y) const;    // профиль, на котором лежат все дороги
 	double TerrainHeight(double x, double y) const; // с рельефом в стороне от дорог
+	double WaterDepth(double x, double y, double z) const; // глубина точки под водой, 0 на суше
 	double GripAt(double x, double y, double wetness) const;
 	RoadHit Nearest(double x, double y, int onlyRoad = -1) const; // в радиусе kSearch, иначе road = -1
 
+	// Озеро в свободной от дорог части карты.
+	static constexpr double kLakeX = 720, kLakeY = -440, kLakeRadius = 220, kLakeDepth = 7;
+	double LakeLevel() const { return BaseHeight(kLakeX, kLakeY) - 4; }
 	static constexpr double kHalfSize = 2000;
 	static constexpr double kSearch = 60;
 

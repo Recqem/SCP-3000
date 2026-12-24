@@ -2,6 +2,7 @@
 #include "CarState.h"
 #include "GraphicsProfiles.h"
 #include "Racing.h"
+#include "Surface.h"
 #include <cstdio>
 #include <functional>
 #include <map>
@@ -481,6 +482,88 @@ static void TestReplayAndBench()
 	EXPECT(Summarize({}).frames == 0, "пусто");
 }
 
+static void TestLake()
+{
+	RoadNetwork net; const double L = net.LakeLevel();
+	EXPECT(net.WaterDepth(net.kLakeX, net.kLakeY, net.TerrainHeight(net.kLakeX, net.kLakeY)) > 5, "глубина в центре");
+	double maxStep = 0;
+	for (int a = 0; a < 360; a += 3)
+	{
+		const double c = std::cos(a * kPi / 180), s = std::sin(a * kPi / 180); double prev = net.TerrainHeight(net.kLakeX, net.kLakeY);
+		for (double r = 1; r < 400; r += 1)
+		{
+			const double h = net.TerrainHeight(net.kLakeX + c * r, net.kLakeY + s * r);
+			maxStep = std::max(maxStep, std::abs(h - prev)); prev = h;
+			if (r > 216 && r < 224) EXPECT(h > L, "вода видна за берегом: угол %d", a);
+			EXPECT(net.Nearest(net.kLakeX + c * r, net.kLakeY + s * r).road < 0, "дорога у озера");
+		}
+	}
+	EXPECT(maxStep < 1, "обрыв %f м на метр", maxStep);
+	EXPECT(net.WaterDepth(0, 0, -100) == 0, "вне озера сухо");
+}
+
+static void TestGrass()
+{
+	RoadNetwork net; GrassField g;
+	const auto tile = GrassField::TileOf(400, -300); const double ox = tile.x * 16.0, oy = tile.y * 16.0;
+	const SurfaceMesh a = g.BuildTile(net, tile, 1, 0);
+	EXPECT(a.vertices.size() > 3000 && a.vertices.size() < 7000, "%zu", a.vertices.size());
+	for (double x = 0; x < 16; x += .1) g.Press(ox + x, oy + 8, 0, 10);
+	const auto dirty = g.TakeDirty();
+	EXPECT(dirty.size() >= 1 && dirty[0] == tile && g.TakeDirty().empty(), "%zu", dirty.size());
+	const SurfaceMesh b = g.BuildTile(net, tile, 1, 10);
+	EXPECT(a.vertices.size() == b.vertices.size() && a.triangles == b.triangles, "топология обязана совпадать");
+	int bent = 0; double low = 0, high = 0;
+	for (size_t i = 2; i < a.vertices.size(); i += 3)
+	{
+		const double root = net.TerrainHeight(a.vertices[i - 1].x, a.vertices[i - 1].y);
+		if (Length(a.vertices[i] - b.vertices[i]) > .05) { ++bent; low = std::max(low, b.vertices[i].z - root); EXPECT(b.vertices[i].x > b.vertices[i - 1].x, "ложится по ходу"); }
+		else high = std::max(high, b.vertices[i].z - root);
+	}
+	EXPECT(bent > 20 && bent < (int)a.vertices.size() / 3 / 4 && low < high * .5, "примято %d, высота %f / %f", bent, low, high);
+	EXPECT(g.Pressed(ox + 5, oy + 8, 10) == 1 && g.Pressed(ox + 5, oy + 8, 10 + GrassField::kRecovery) == 0 && g.Pressed(ox + 5, oy + 2, 10) == 0, "восстановление");
+	g.Forget(10 + GrassField::kRecovery + 1); EXPECT(g.Marks() == 0, "память");
+	for (const char* id : {"circuit", "ring"}) // на асфальте не растёт
+	{
+		const auto& p = net.Roads()[net.Find(id)].samples[200]; const SurfaceMesh r = g.BuildTile(net, GrassField::TileOf(p.x, p.y), 1, 0);
+		for (size_t i = 0; i < r.vertices.size(); i += 3) { const auto h = net.Nearest(r.vertices[i].x, r.vertices[i].y); EXPECT(h.road < 0 || h.distance > net.Roads()[h.road].width * .5, "трава на дороге"); }
+	}
+	EXPECT(g.BuildTile(net, GrassField::TileOf(net.kLakeX, net.kLakeY), 1, 0).vertices.empty(), "трава под водой");
+	EXPECT(g.BuildTile(net, tile, .3, 0).vertices.size() < a.vertices.size() / 2, "плотность");
+}
+
+static void TestSkid()
+{
+	SkidMarks s;
+	for (int i = 0; i < 100; ++i) s.Add(0, {i * .3, 0, 0}, {0, 0, 1}, .25, 1);
+	size_t quads = 0; for (const auto& c : s.chunks) quads += c.mesh.triangles.size() / 6;
+	EXPECT(quads == 99 && s.chunks.size() == 3, "%zu %zu", quads, s.chunks.size());
+	for (const auto& c : s.chunks) for (size_t i = 0; i < c.mesh.triangles.size(); i += 3)
+	{
+		const auto &a = c.mesh.vertices[c.mesh.triangles[i]], &b = c.mesh.vertices[c.mesh.triangles[i + 1]], &d = c.mesh.vertices[c.mesh.triangles[i + 2]];
+		EXPECT(Cross(d - a, b - a).z > 0, "лицом вверх");
+	}
+	s.Add(0, {30, 0, 0}, {0, 0, 1}, .25, 0); s.Add(0, {40, 0, 0}, {0, 0, 1}, .25, 1); s.Add(0, {90, 0, 0}, {0, 0, 1}, .25, 1);
+	size_t after = 0; for (const auto& c : s.chunks) after += c.mesh.triangles.size() / 6;
+	EXPECT(after == quads, "разрыв и телепорт не рисуют полосу");
+	for (int i = 0; i < 40000; ++i) s.Add(i % 4, {i * .1, double(i % 4), 0}, {0, 0, 1}, .25, 1);
+	EXPECT((int)s.chunks.size() <= SkidMarks::kMaxChunks, "%zu", s.chunks.size());
+}
+
+static void TestRain()
+{
+	const Vec3 cam{500, -200, 30};
+	EXPECT(BuildRain(5, cam, {}, 0, 800).vertices.empty(), "ясно");
+	for (const Vec3& v : {Vec3{}, Vec3{80, 0, 0}})
+	{
+		const SurfaceMesh m = BuildRain(1000.5, cam, v, 1, 800);
+		EXPECT(m.vertices.size() > 3000 && m.vertices.size() <= 3200, "%zu", m.vertices.size());
+		double far = 0, len = 0;
+		for (size_t i = 0; i < m.vertices.size(); i += 4) { far = std::max(far, Length(m.vertices[i] - cam)); len = std::max(len, Length(m.vertices[i + 2] - m.vertices[i])); EXPECT(std::isfinite(m.vertices[i].z), "nan"); }
+		EXPECT(far < 13 && len <= 1.21 && len > (v.x > 0 ? .9 : .15), "%f %f", far, len);
+	}
+}
+
 static void TestProfile()
 {
 	Profile p;
@@ -517,7 +600,7 @@ int main(int argc, char** argv)
 		{"tire", TestTire}, {"longitudinal", TestLongitudinal}, {"framerate", TestFrameRateIndependence}, {"standstill", TestStandstillAndSlope},
 		{"cornering", TestCornering}, {"steer_ffb", TestSteerSignAndFfb}, {"manual_clutch", TestManualClutch}, {"reverse", TestReverse}, {"handbrake", TestHandbrakeDrift},
 		{"tuning", TestTuning}, {"roads", TestRoads}, {"racing_line", TestRacingLine}, {"ai", TestAI}, {"pack", TestPack}, {"race", TestRace}, {"drag", TestDrag}, {"drift", TestDrift},
-		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"profile", TestProfile}, {"graphics", TestGraphics}};
+		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"lake", TestLake}, {"grass", TestGrass}, {"skid", TestSkid}, {"rain", TestRain}, {"profile", TestProfile}, {"graphics", TestGraphics}};
 	for (const auto& [name, fn] : tests)
 	{
 		if (argc > 1 && std::string(argv[1]) != name) continue;

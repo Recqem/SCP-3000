@@ -64,7 +64,8 @@ class Graph:
             pins.append(pin)
         node = self.node(unreal.MaterialExpressionCustom, code=code, output_type=output, inputs=pins)
         for name, source in inputs.items():
-            if not MEL.connect_material_expressions(source, "", node, name):
+            source, pin_out = source if isinstance(source, tuple) else (source, "")
+            if not MEL.connect_material_expressions(source, pin_out, node, name):
                 raise RuntimeError(f"{self.path}: pin {name} was not connected")
         return node
 
@@ -72,13 +73,25 @@ class Graph:
         if not MEL.connect_material_property(node, "", prop):
             raise RuntimeError(f"{self.path}: output {prop} was not connected")
 
-    def finish(self):
+    def finish(self, nanite=True):
         self.mat.set_editor_property("used_with_instanced_static_meshes", True)
-        self.mat.set_editor_property("used_with_nanite", True)
+        self.mat.set_editor_property("used_with_nanite", nanite)
         MEL.recompile_material(self.mat)
         unreal.EditorAssetLibrary.save_asset(self.path)
         unreal.log(f"Created {self.path}")
 
+
+WATER_NORMAL = """
+float2 p = WorldPos.xy * 0.01;
+float2 s = 0;
+float2 d[4] = { float2(0.8, 0.6), float2(-0.5, 0.86), float2(0.2, -0.98), float2(-0.95, -0.3) };
+for (int i = 0; i < 4; i++)
+{
+    float k = 0.6 * pow(1.9, i);
+    s += d[i] * cos(dot(p, d[i]) * k + T * sqrt(9.81 * k)) * 0.05;
+}
+return normalize(float3(-s * (1.0 + Rain * 1.5), 1.0));
+"""
 
 F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
 F2 = unreal.CustomMaterialOutputType.CMOT_FLOAT2
@@ -120,6 +133,44 @@ def paint():
     g.finish()
 
 
+def grass():
+    g = Graph("M_ApexGrass")
+    g.mat.set_editor_property("two_sided", True)
+    g.mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    color = g.vector("Color", (0.07, 0.13, 0.025, 1))
+    height = (g.node(unreal.MaterialExpressionVertexColor), "A")  # 0 у корня, 1 на кончике
+    g.out(g.custom("return Color.rgb * lerp(0.35, 1.25, H);", F3, {"Color": color, "H": height}), MP.MP_BASE_COLOR)
+    g.out(g.custom("return Color.rgb * H * 0.6;", F3, {"Color": color, "H": height}), MP.MP_SUBSURFACE_COLOR)
+    g.out(g.scalar("Roughness", 0.8), MP.MP_ROUGHNESS)
+    g.finish()
+
+
+def translucent(name, color, roughness, opacity):
+    """Прозрачность из альфы вершин: следы шин и капли."""
+    g = Graph(name)
+    g.mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    g.mat.set_editor_property("two_sided", True)
+    alpha = (g.node(unreal.MaterialExpressionVertexColor), "A")
+    g.out(g.vector("Color", color), MP.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", roughness), MP.MP_ROUGHNESS)
+    g.out(g.custom(f"return A * {opacity};", F1, {"A": alpha}), MP.MP_OPACITY)
+    g.finish(nanite=False)
+
+
+def water():
+    # Непрозрачная гладкая поверхность: отражения полностью считают Lumen или RTX.
+    g = Graph("M_ApexWater")
+    g.mat.set_editor_property("tangent_space_normal", False)
+    g.out(g.vector("Color", (0.008, 0.035, 0.045, 1)), MP.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", 0.04), MP.MP_ROUGHNESS)
+    g.out(g.custom(WATER_NORMAL, F3, {"WorldPos": g.node(unreal.MaterialExpressionWorldPosition), "T": g.node(unreal.MaterialExpressionTime), "Rain": g.scalar("Wetness", 0.0)}), MP.MP_NORMAL)
+    g.finish()
+
+
 surface()
 road()
 paint()
+grass()
+translucent("M_ApexSkid", (0.006, 0.006, 0.007, 1), 0.75, 0.8)
+translucent("M_ApexRain", (0.75, 0.82, 0.9, 1), 0.1, 0.22)
+water()

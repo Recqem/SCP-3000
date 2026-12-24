@@ -62,6 +62,7 @@ public:
 	apex::DamageModel Damage;
 	apex::DirtModel Dirt;
 	apex::ReplayTrack Recording;
+	double WaterDepth = 0; // насколько центр масс ушёл под воду, м
 	float WheelTorque = 0;
 	float LookYaw = 0;
 	bool bLookBack = false;

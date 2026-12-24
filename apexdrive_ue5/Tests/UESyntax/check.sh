@@ -11,7 +11,7 @@ export INC=$(mktemp -d); trap 'rm -rf "$INC"' EXIT
 done
 check_one() {
 	local def=() # Super в движке создаёт UHT
-	case "$2" in *ApexCar.cpp) def=(-DSuper=APawn);; *ApexWorld.cpp) def=(-DSuper=AActor);; esac
+	case "$2" in *ApexCar.cpp) def=(-DSuper=APawn);; *ApexWorld.cpp|*ApexSurface.cpp) def=(-DSuper=AActor);; esac
 	clang++ -std=c++20 -fsyntax-only -Wall -Wextra -Wshadow-all -Werror -Wno-unused-parameter -Wno-unused-private-field \
 		-Wno-mismatched-tags -Wno-undefined-internal -Wno-undefined-inline -Wno-unused-variable "${def[@]}" -DPLATFORM_ANDROID="$1" \
 		-I. -I"$INC" -I"$SRC/Public" -I../../Source/ApexCore/Public "$2"

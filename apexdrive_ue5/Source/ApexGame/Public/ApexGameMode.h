@@ -71,6 +71,7 @@ private:
 	std::vector<double> BenchFrames;
 	double LastStamp = 0, BenchClock = 0;
 	double DragStart = 0;
+	double SunkTime = 0;
 	bool bRewarded = false;
 	bool bReplay = false;
 	bool bAutoBench = false;

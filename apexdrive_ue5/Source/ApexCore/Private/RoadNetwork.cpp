@@ -30,7 +30,17 @@ double RoadNetwork::TerrainHeight(double x, double y) const
 	if (far <= 0) return base;
 	const double detail = 10 * std::sin(x / 71 + 0.4) * std::sin(y / 83) + 4 * std::sin(x / 31 + y / 37) + 1.2 * std::sin(x / 11) * std::cos(y / 13);
 	const double rim = std::max(std::abs(x), std::abs(y));
-	return base + far * (detail + 6 + 160 * SmoothStep(1700, 2000, rim)); // горы по краю карты
+	const double natural = base + far * (detail + 6 + 160 * SmoothStep(1700, 2000, rim)); // горы по краю карты
+	const double r = Length2D(x - kLakeX, y - kLakeY) / kLakeRadius;
+	if (r >= 1.6) return natural;
+	const double level = LakeLevel();
+	if (r <= 1) return level + 1 - (kLakeDepth + 1) * (1 - SmoothStep(0.55, 1.0, r)); // пологое дно, берег на метр выше воды
+	return Lerp(level + 1, natural, SmoothStep(1.0, 1.6, r));
+}
+
+double RoadNetwork::WaterDepth(double x, double y, double z) const
+{
+	return Length2D(x - kLakeX, y - kLakeY) < kLakeRadius ? std::max(0.0, LakeLevel() - z) : 0.0;
 }
 
 double RoadNetwork::GripAt(double x, double y, double wetness) const

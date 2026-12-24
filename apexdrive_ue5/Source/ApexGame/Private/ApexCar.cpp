@@ -1,5 +1,6 @@
 ﻿#include "ApexCar.h"
 #include "ApexCommon.h"
+#include "ApexSurface.h"
 #include "ApexWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
@@ -218,13 +219,14 @@ void AApexCar::Tick(float DeltaSeconds)
 	const FTransform T = Box->GetComponentTransform();
 
 	std::array<apex::WheelContact, 4> Contacts;
+	std::array<FHitResult, 4> Ground;
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(ApexWheel), false, this);
 	const double Ray = Sim.RayLength() * 100;
 	int32 Off = 0;
 	for (int32 i = 0; i < 4; ++i)
 	{
 		const FVector Start = T.TransformPositionNoScale(ApexUE::ToCm(Sim.WheelMount(i)));
-		FHitResult Hit;
+		FHitResult& Hit = Ground[i];
 		if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start - T.GetUnitAxis(EAxis::Z) * Ray, ECC_Visibility, Query))
 		{
 			apex::WheelContact& C = Contacts[i];
@@ -256,6 +258,33 @@ void AApexCar::Tick(float DeltaSeconds)
 	WheelTorque = float(Out.wheelTorque);
 	Box->AddForce(T.TransformVectorNoScale(FVector(Out.force.x, Out.force.y, Out.force.z) * 100.0));              // Н -> кг·см/с²
 	Box->AddTorqueInRadians(T.TransformVectorNoScale(FVector(Out.torque.x, Out.torque.y, Out.torque.z) * 10000.0)); // Н·м -> кг·см²/с²
+
+	// Следы: на асфальте резина при скольжении, на траве — примятая колея.
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (int32 i = 0; i < 4 && World->Surface; ++i)
+	{
+		const apex::WheelState& Wheel = Sim.wheels[i];
+		const apex::Vec3 Point = ApexUE::ToM(Ground[i].ImpactPoint);
+		const bool bGrass = Contacts[i].surfaceGrip < 0.6;
+		double Intensity = 0;
+		if (Contacts[i].hit && Wheel.grounded)
+		{
+			if (bGrass) { World->Surface->Grass.Press(Point.x, Point.y, FMath::DegreesToRadians(T.Rotator().Yaw), Now); }
+			else if (V.Size() > 200.0)
+			{
+				Intensity = (FMath::Max(FMath::Abs(Wheel.slip) / 0.1, FMath::Abs(Wheel.slipAngle) / 0.14) - 1.15) * 0.8 * (1 - 0.7 * World->Wetness);
+			}
+		}
+		const FVector N = Ground[i].ImpactNormal;
+		World->Surface->Skids.Add(int32(GetUniqueID() % 100000) * 4 + i, Point, {N.X, N.Y, N.Z}, 0.25, Intensity);
+	}
+
+	WaterDepth = World->Net.WaterDepth(T.GetLocation().X * 0.01, T.GetLocation().Y * 0.01, T.GetLocation().Z * 0.01);
+	if (WaterDepth > 0)
+	{
+		const double Share = FMath::Min(WaterDepth, 1.0);
+		Box->AddForce(Box->GetPhysicsLinearVelocity() * (-1.8 * Share * Sim.car.mass)); // вязкое сопротивление воды
+	}
 
 	Dirt.Update(Dt, FMath::Abs(LocalVelocity.x), bOffroad, World->Rain);
 	const FQuat Q = T.GetRotation();

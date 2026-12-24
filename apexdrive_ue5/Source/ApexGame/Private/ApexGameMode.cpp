@@ -4,6 +4,7 @@
 #include "ApexController.h"
 #include "ApexHUD.h"
 #include "ApexSettings.h"
+#include "ApexSurface.h"
 #include "ApexWorld.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -327,6 +328,9 @@ void AApexGameMode::Tick(float DeltaSeconds)
 	}
 
 	const double Dt = FMath::Min(DeltaSeconds, 0.1f);
+	World->Surface->SetFoliageQuality(Settings->Graphics.foliage);
+	SunkTime = Player->WaterDepth > 0.3 ? SunkTime + Dt : 0;
+	if (SunkTime > 2) { SunkTime = 0; Player->WaterDepth = 0; ResetPlayer(); Say(TEXT("Машина утонула — возвращаем на дорогу"), 3); }
 	World->Obstacles.clear();
 	auto AddObstacle = [&](const AApexCar* Car)
 	{

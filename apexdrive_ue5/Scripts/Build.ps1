@@ -31,7 +31,7 @@ if (Get-Command cmake -ErrorAction SilentlyContinue) {
 } else { Write-Warning 'CMake не найден, тесты ядра пропущены' }
 
 Invoke-Step 'Сборка редактора' { & $Ubt ApexDriveEditor Win64 Development "-Project=$Project" -WaitMutex }
-if (-not (Test-Path "$Root\Content\Materials\M_ApexPaint.uasset")) {
+if (-not (Test-Path "$Root\Content\Materials\M_ApexWater.uasset")) {
 	Invoke-Step 'Материалы' { & $Editor $Project -run=pythonscript "-script=$Root\Content\Python\create_materials.py" -unattended -nosplash }
 }
 $Common = @('BuildCookRun', "-project=$Project", '-noP4', '-utf8output', "-clientconfig=$Config", '-build', '-cook', '-stage', '-pak', '-archive', "-archivedirectory=$Out")

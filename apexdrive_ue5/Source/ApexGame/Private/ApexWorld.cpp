@@ -1,5 +1,6 @@
 ﻿#include "ApexWorld.h"
 #include "ApexCommon.h"
+#include "ApexSurface.h"
 #include "Async/ParallelFor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -9,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
@@ -65,6 +67,8 @@ void AApexWorld::Build()
 	BuildTerrain();
 	BuildRoads();
 	Scatter();
+	Surface = GetWorld()->SpawnActor<AApexSurface>();
+	Surface->Init(this);
 }
 
 void AApexWorld::BuildTerrain()
@@ -244,6 +248,7 @@ void AApexWorld::Scatter()
 		const double Forest = FMath::Sin(X / 190) * FMath::Cos(Y / 230) + 0.35 * FMath::Sin((X - Y) / 90); // рощи и поляны
 		if (bCity || Forest < Rng.FRandRange(-0.3, 0.7) || Clearance(X, Y) < 9) { continue; }
 		const double S = Rng.FRandRange(0.7, 1.5), Z = Net.TerrainHeight(X, Y);
+		if (FVector2D(X - Net.kLakeX, Y - Net.kLakeY).Size() < Net.kLakeRadius + 6) { continue; }
 		const FRotator Yaw(0, Rng.FRandRange(0, 360), 0);
 		if (bRealTrees) { TreeT.Add(FTransform(Yaw, FVector(X, Y, Z) * 100.0, FVector(S))); continue; }
 		TreeT.Add(FTransform(Yaw, FVector(X, Y, Z + 1.5 * S) * 100.0, FVector(0.32 * S, 0.32 * S, 4 * S)));
