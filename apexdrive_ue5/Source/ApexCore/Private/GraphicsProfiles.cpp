@@ -91,6 +91,9 @@ CVarList ToCVars(const GraphicsSettings& s)
 	set("r.Shadow.Virtual.Enable", s.shadows >= 2 ? 1 : 0);
 	set("r.Shadow.Virtual.ResolutionLodBiasDirectional", pick(s.shadows, {1, .5, 0, -.5, -1, -1.5}));
 	set("r.ViewDistanceScale", pick(s.viewDistance, {.4, .6, .8, 1, 1.5, 2.5}));
+	set("r.MotionBlurQuality", pick(s.shadows, {0, 2, 3, 4, 4, 4}));
+	set("r.Shadow.Virtual.SMRT.RayCountDirectional", pick(s.shadows, {4, 4, 6, 8, 12, 16}));
+	set("r.VolumetricFog.GridPixelSize", pick(s.shadows, {16, 16, 12, 8, 8, 6}));
 	set("foliage.DensityScale", pick(s.foliage, {.15, .3, .55, .8, 1, 1}));
 	set("grass.DensityScale", pick(s.foliage, {0, .25, .5, .8, 1, 1}));
 

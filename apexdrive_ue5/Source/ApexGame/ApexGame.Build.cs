@@ -7,7 +7,7 @@ public class ApexGame : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new[]
 		{
-			"Core", "CoreUObject", "Engine", "InputCore", "PhysicsCore", "ProceduralMeshComponent", "AudioMixer", "ApexCore"
+			"Core", "CoreUObject", "Engine", "InputCore", "PhysicsCore", "ProceduralMeshComponent", "AudioMixer", "Niagara", "ApexCore"
 		});
 		PrivateDependencyModuleNames.AddRange(new[] { "RHI", "RenderCore", "Slate", "SlateCore", "ApplicationCore" });
 		if (Target.Platform == UnrealTargetPlatform.Win64)

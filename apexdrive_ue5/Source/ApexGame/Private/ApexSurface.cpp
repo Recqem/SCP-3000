@@ -55,6 +55,8 @@ void AApexSurface::Init(AApexWorld* InWorld)
 	SkidMaterial = ApexUE::MakeMaterial(this, TEXT("M_ApexSkid"), FLinearColor(0.006f, 0.006f, 0.007f), 0.75f);
 	RainMaterial = ApexUE::MakeMaterial(this, TEXT("M_ApexRain"), FLinearColor(0.75f, 0.82f, 0.9f), 0.1f);
 	RainMesh = MakeMesh();
+	SprayMaterials = {ApexUE::MakeMaterial(this, TEXT("M_ApexSpray"), FLinearColor(0.72f, 0.76f, 0.80f), 0.6f), ApexUE::MakeMaterial(this, TEXT("M_ApexDust"), FLinearColor(0.30f, 0.24f, 0.17f), 1.f), ApexUE::MakeMaterial(this, TEXT("M_ApexFallenLeaf"), FLinearColor(0.42f, 0.16f, 0.03f), 0.7f)};
+	for (int32 i = 0; i < apex::SprayField::Kinds; ++i) { SprayMeshes.Add(MakeMesh()); }
 	BuildWater();
 }
 
@@ -168,9 +170,36 @@ void AApexSurface::TickSkids()
 	}
 }
 
+void AApexSurface::TickSpray(const FVector& Camera, float DeltaSeconds)
+{
+	Spray.Step(DeltaSeconds);
+	for (int32 i = 0; i < apex::SprayField::Kinds; ++i) { Upload(SprayMeshes[i], Spray.Build(apex::SprayField::Kind(i), ApexUE::ToM(Camera)), SprayMaterials[i], false); }
+}
+
+void AApexSurface::Ripple(const apex::Vec3& Point, double Strength)
+{
+	const FVector4f& Last = Rings[(NextRing + 3) % 4];
+	if (Last.Z > 0.f && Last.W < 0.18f) { return; } // четырёх колец хватает, если пускать их не чаще
+	Rings[NextRing] = FVector4f(float(Point.x * 100), float(Point.y * 100), float(FMath::Clamp(Strength, 0.0, 1.0)), 0.f);
+	NextRing = (NextRing + 1) % 4;
+}
+
+void AApexSurface::TickRipples(float DeltaSeconds)
+{
+	static const FName Names[] = {TEXT("R0"), TEXT("R1"), TEXT("R2"), TEXT("R3")};
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Rings[i].W += DeltaSeconds;
+		const FLinearColor Value(Rings[i].X, Rings[i].Y, Rings[i].W < 2.5f ? Rings[i].Z : 0.f, Rings[i].W);
+		WaterMaterial->SetVectorParameterValue(Names[i], Value);
+		World->RoadMaterial->SetVectorParameterValue(Names[i], Value);
+	}
+	World->RoadMaterial->SetScalarParameterValue(TEXT("Rain"), float(World->Rain));
+}
+
 void AApexSurface::TickRain(const FVector& Camera, double Now, float DeltaSeconds)
 {
-	WaterMaterial->SetScalarParameterValue(TEXT("Wetness"), float(World->Rain)); // в дождь волны круче
+	WaterMaterial->SetScalarParameterValue(TEXT("Rain"), float(World->Rain)); // в дождь волны круче и видны капли
 	const bool bShow = World->Rain > 0.05;
 	const FVector Velocity = (Camera - LastCamera) / FMath::Max(DeltaSeconds, 0.001f);
 	LastCamera = Camera;
@@ -194,5 +223,7 @@ void AApexSurface::Tick(float DeltaSeconds)
 	const double Now = GetWorld()->GetTimeSeconds();
 	TickGrass(Camera, Now);
 	TickSkids();
+	TickSpray(Camera, DeltaSeconds);
+	TickRipples(DeltaSeconds);
 	TickRain(Camera, Now, DeltaSeconds);
 }

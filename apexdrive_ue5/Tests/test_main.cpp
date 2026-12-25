@@ -4,6 +4,7 @@
 #include "EngineSound.h"
 #include "GraphicsProfiles.h"
 #include "Racing.h"
+#include "Scenery.h"
 #include "Surface.h"
 #include <cstdio>
 #include <functional>
@@ -704,13 +705,107 @@ static void TestSound()
 	EXPECT(Rms(Listen(ev, {0, 0, 0, 0, 0, 0, 0}, .5), 9600) < .002 && Rms(Listen(ev, {0, 1, 25, 0, 0, 0, 0}, .5), 9600) > .01, "электромобиль");
 }
 
+static void TestScenery()
+{
+	RoadNetwork net;
+	const auto items = BuildScenery(net);
+	std::map<Prop, int> count;
+	int onRoad = 0, wet = 0, floating = 0, bad = 0;
+	for (const auto& i : items)
+	{
+		++count[i.prop];
+		const RoadHit hit = net.Nearest(i.x, i.y);
+		const double clear = hit.road < 0 ? 60 : hit.distance - net.Roads()[hit.road].width * .5;
+		static const std::map<Prop, double> need = {{Prop::Tree, 5.1}, {Prop::House, 12.9}, {Prop::Wall, 3.2}, {Prop::Fence, 3.2}, {Prop::Rock, 8.9}, {Prop::Stone, 2.3}, {Prop::Bush, 4.2}, {Prop::Block, 17.4}, {Prop::Grass, .6}, {Prop::Fern, 4}, {Prop::LeafPile, -.5}, {Prop::Log, 8.9}, {Prop::Sapling, 8.9}};
+		onRoad += clear < need.at(i.prop);
+		wet += Length2D(i.x - net.kLakeX, i.y - net.kLakeY) < net.kLakeRadius;
+		floating += std::abs(i.z - net.TerrainHeight(i.x, i.y)) > 1.2;
+		bad += i.variant < 0 || i.variant >= PropVariants(i.prop) || i.scale < .2 || i.scale > 2.5 || !std::isfinite(i.x + i.y + i.z + i.yaw + i.pitch);
+	}
+	EXPECT(!onRoad && !wet && !floating && !bad, "дорога %d, озеро %d, в воздухе %d, ошибки %d", onRoad, wet, floating, bad);
+	for (int p = 0; p < kProps; ++p) std::printf("  %s %d;", PropName(Prop(p)), count[Prop(p)]);
+	std::printf("\n");
+	EXPECT(count[Prop::Tree] > 12000 && count[Prop::House] > 40 && count[Prop::Wall] > 400 && count[Prop::Fence] > 400 && count[Prop::Block] > 60, "мир пустоват");
+	const auto again = BuildScenery(net);
+	EXPECT(again.size() == items.size() && again.back().x == items.back().x, "расстановка меняется от запуска к запуску");
+
+	// Дома не стоят друг на друге, деревья не растут сквозь дома.
+	double house = 1e9, tree = 1e9;
+	for (const auto& a : items)
+		if (a.prop == Prop::House)
+			for (const auto& b : items)
+				if (&a != &b && (b.prop == Prop::House || b.prop == Prop::Tree)) { double& m = b.prop == Prop::House ? house : tree; m = std::min(m, Length2D(a.x - b.x, a.y - b.y)); }
+	EXPECT(house > 20 && tree > 11, "дом-дом %.1f, дом-дерево %.1f", house, tree);
+
+	for (int r = 0; r < static_cast<int>(net.Roads().size()); ++r)
+	{
+		const GroundMesh road = BuildRoadMesh(net, r);
+		double above = 1e9;
+		for (int side : {-1, 1})
+		{
+			const GroundMesh verge = BuildVergeMesh(net, r, side);
+			int flipped = 0, inRoad = 0;
+			for (size_t t = 0; t < verge.triangles.size(); t += 3)
+			{
+				const Vec3 &a = verge.vertices[verge.triangles[t]], &b = verge.vertices[verge.triangles[t + 1]], &c = verge.vertices[verge.triangles[t + 2]];
+				flipped += Cross(b - a, c - a).z > 1e-6; // в левой системе UE лицо вверх — отрицательный обход
+				const Vec3 mid = (a + b + c) * (1 / 3.0);
+				const RoadHit hit = net.Nearest(mid.x, mid.y);
+				if (hit.road >= 0 && hit.road != r && hit.distance < net.Roads()[hit.road].width * .5 - 1.5) ++inRoad;
+			}
+			// на внутренней стороне крутых виражей соседние полосы могут сойтись
+			EXPECT(flipped < verge.triangles.size() / 3 * .02 && inRoad == 0, "%s: перевёрнуто %d, на чужой дороге %d", net.Roads()[r].id.c_str(), flipped, inRoad);
+			for (const auto& v : verge.vertices) { const RoadHit h = net.Nearest(v.x, v.y, r); if (h.road == r && h.distance < net.Roads()[r].width * .5 - .05) above = std::min(above, net.BaseHeight(v.x, v.y) + RoadLift(r) - v.z); }
+			for (const auto& c : verge.color) EXPECT(c[0] >= 0 && c[0] <= 1 && c[1] >= 0 && c[1] <= 1 && c[2] >= 0 && c[2] <= 1, "доли слоёв");
+		}
+		EXPECT(above > .005, "%s: обочина выше асфальта, запас %.3f м", net.Roads()[r].id.c_str(), above);
+		EXPECT(road.vertices.size() == road.uv.size() && road.triangles.size() % 3 == 0, "сетка дороги");
+	}
+}
+
+static void TestSpray()
+{
+	auto run = [](double fps, SprayField::Kind kind, double speed, double amount)
+	{
+		SprayField f; size_t made = 0;
+		for (int i = 0; i < int(fps); ++i) { const size_t before = f.Count(kind); f.Emit(kind, 1, {i / fps * speed, 0, 2}, {speed, 0, 0}, amount, 1 / fps); made += f.Count(kind) - before; f.Step(1 / fps); }
+		return made;
+	};
+	const double a = double(run(30, SprayField::Water, 30, .5)), b = double(run(144, SprayField::Water, 30, .5));
+	EXPECT(std::abs(a - b) <= 2 && a > 60, "частиц при 30 и 144 к/с: %.0f и %.0f", a, b);
+	EXPECT(run(60, SprayField::Water, 1, 1) == 0 && run(60, SprayField::Dust, 30, 0) == 0, "стоящая машина не брызжет");
+
+	SprayField f; double top = 0; bool ok = true;
+	for (int i = 0; i < 600; ++i)
+	{
+		for (int k = 0; k < SprayField::Kinds; ++k) for (int w = 0; w < 24; ++w) f.Emit(SprayField::Kind(k), w, {i * .5, w * 2., 2}, {60, 0, 0}, 1, 1 / 60.);
+		f.Step(1 / 60.);
+		for (int k = 0; k < SprayField::Kinds; ++k)
+			for (const auto& p : f.Get(SprayField::Kind(k))) { ok &= p.pos.z >= p.floor && std::isfinite(p.pos.x + p.pos.y + p.pos.z); if (k == SprayField::Water) top = std::max(top, p.pos.z - 2); }
+	}
+	EXPECT(ok, "частица под землёй");
+	EXPECT(top > .4 && top < 3, "высота брызг %.2f м", top);
+	for (int k = 0; k < SprayField::Kinds; ++k)
+	{
+		const auto kind = SprayField::Kind(k);
+		EXPECT(f.Count(kind) > 100 && f.Count(kind) <= SprayField::kMax, "частиц %zu", f.Count(kind));
+		const SurfaceMesh m = f.Build(kind, {290, 0, 4});
+		bool good = m.vertices.size() == m.alpha.size() && m.vertices.size() == m.normals.size();
+		for (int t : m.triangles) good &= t >= 0 && t < int(m.vertices.size());
+		for (double q : m.alpha) good &= q >= 0 && q <= 1;
+		EXPECT(good && !m.triangles.empty(), "сетка брызг");
+	}
+	for (int i = 0; i < 300; ++i) f.Step(1 / 60.);
+	EXPECT(f.Count(SprayField::Water) + f.Count(SprayField::Dust) + f.Count(SprayField::Leaf) == 0, "частицы не исчезли");
+}
+
 int main(int argc, char** argv)
 {
 	const std::pair<const char*, void (*)()> tests[] = {
 		{"tire", TestTire}, {"longitudinal", TestLongitudinal}, {"framerate", TestFrameRateIndependence}, {"standstill", TestStandstillAndSlope},
 		{"cornering", TestCornering}, {"steer_ffb", TestSteerSignAndFfb}, {"manual_clutch", TestManualClutch}, {"reverse", TestReverse}, {"handbrake", TestHandbrakeDrift},
 		{"tuning", TestTuning}, {"roads", TestRoads}, {"racing_line", TestRacingLine}, {"ai", TestAI}, {"pack", TestPack}, {"race", TestRace}, {"drag", TestDrag}, {"drift", TestDrift},
-		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"lake", TestLake}, {"grass", TestGrass}, {"skid", TestSkid}, {"rain", TestRain}, {"profile", TestProfile}, {"graphics", TestGraphics}, {"rig", TestRig}, {"suspension", TestSuspension}, {"sound", TestSound}};
+		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"scenery", TestScenery}, {"lake", TestLake}, {"grass", TestGrass}, {"skid", TestSkid}, {"rain", TestRain}, {"spray", TestSpray}, {"profile", TestProfile}, {"graphics", TestGraphics}, {"rig", TestRig}, {"suspension", TestSuspension}, {"sound", TestSound}};
 	for (const auto& [name, fn] : tests)
 	{
 		if (argc > 1 && std::string(argv[1]) != name) continue;

@@ -8,6 +8,7 @@
 #include "VehicleSim.h"
 #include "ApexCar.generated.h"
 
+class UNiagaraComponent;
 class AApexWorld;
 class UApexCarModel;
 class UBoxComponent;
@@ -80,6 +81,7 @@ private:
 	void UploadBody(bool bCreate);
 	void UpdateVisuals(float DeltaSeconds);
 	void SetCamera(int32 Mode);
+	void ThrowUp(int32 Wheel, const apex::Vec3& Contact, const apex::Vec3& Velocity, bool bGrass, double Dt);
 
 	UPROPERTY() TObjectPtr<UBoxComponent> Box;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
@@ -89,6 +91,7 @@ private:
 	UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY() TObjectPtr<UApexEngineAudio> Audio;
+	UPROPERTY() TArray<TObjectPtr<UNiagaraComponent>> SprayFx;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Paint;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Rubber;
 	UPROPERTY() TObjectPtr<AApexWorld> World;

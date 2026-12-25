@@ -118,4 +118,5 @@ def main():
         unreal.log(f"Imported {car}")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -4,15 +4,22 @@
 #include "ApexSurface.h"
 #include "ApexWorld.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 #include "Misc/ScopeLock.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "ProceduralMeshComponent.h"
+#include "Scenery.h"
 #include "UObject/ConstructorHelpers.h"
 
 bool UApexEngineAudio::Init(int32& SampleRate)
@@ -133,6 +140,16 @@ void AApexCar::Configure(const apex::CarSpec& Spec, const apex::OwnedCar& Setup,
 	Body->SetVisibility(!Model->HasBody());
 	Paint->SetScalarParameterValue(TEXT("Imported"), Model->HasBody() ? 1.f : 0.f);
 
+	// Система Niagara заменяет встроенные брызги, если её сделали в редакторе (Content/README.md).
+	if (SprayFx.Num() == 0 && FPackageName::DoesPackageExist(TEXT("/Game/FX/NS_Spray")))
+	{
+		UNiagaraSystem* System = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/NS_Spray.NS_Spray"));
+		for (int32 i = 0; i < 4 && System; ++i)
+		{
+			UNiagaraComponent* Fx = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Box, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false);
+			if (Fx) { SprayFx.Add(Fx); }
+		}
+	}
 	for (int32 i = 0; i < 4; ++i)
 	{
 		const double D = Car.wheelRadius * 2;
@@ -268,6 +285,7 @@ void AApexCar::Tick(float DeltaSeconds)
 				Intensity = (FMath::Max(FMath::Abs(Wheel.slip) / 0.1, FMath::Abs(Wheel.slipAngle) / 0.14) - 1.15) * 0.8 * (1 - 0.7 * World->Wetness);
 			}
 		}
+		if (Contacts[i].hit && Wheel.grounded) { ThrowUp(i, Point, ApexUE::ToM(Box->GetPhysicsLinearVelocity()), bGrass, Dt); }
 		const FVector N = Ground[i].ImpactNormal;
 		World->Surface->Skids.Add(int32(GetUniqueID() % 100000) * 4 + i, Point, {N.X, N.Y, N.Z}, 0.25, Intensity);
 	}
@@ -283,6 +301,33 @@ void AApexCar::Tick(float DeltaSeconds)
 	const FQuat Q = T.GetRotation();
 	Recording.Record({GetWorld()->GetTimeSeconds(), ApexUE::ToM(T.GetLocation()), {Q.X, Q.Y, Q.Z, Q.W}, float(Used.steer), float(Used.throttle), float(Used.brake)});
 	UpdateVisuals(DeltaSeconds);
+}
+
+// Вода с мокрой дороги и из озера, пыль с сухой обочины, опавшие листья под деревьями.
+void AApexCar::ThrowUp(int32 Wheel, const apex::Vec3& Contact, const apex::Vec3& Velocity, bool bGrass, double Dt)
+{
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (!Viewer || !Viewer->PlayerCameraManager || (Viewer->PlayerCameraManager->GetCameraLocation() - GetActorLocation()).SizeSquared() > FMath::Square(12000.0)) { return; }
+	const double Speed = apex::Length2D(Velocity.x, Velocity.y);
+	const double Spin = FMath::Clamp(FMath::Abs(Sim.wheels[Wheel].slip) * 2, 0.0, 1.0);
+	const int32 Source = int32(GetUniqueID() % 100000) * 4 + Wheel;
+	apex::Vec3 Point = Contact;
+	const double Depth = World->Net.WaterDepth(Point.x, Point.y, Point.z);
+	const bool bLake = Depth > 0.02;
+	if (bLake) { Point.z += Depth; } // брызги летят с поверхности воды
+	const double Water = bLake ? 1.0 : World->Wetness * FMath::Clamp((Speed - 5) / 28, 0.0, 1.0);
+	apex::SprayField& Spray = World->Surface->Spray;
+	if (SprayFx.IsValidIndex(Wheel)) // эффект художника вместо встроенного
+	{
+		SprayFx[Wheel]->SetWorldLocation(ApexUE::ToCm(Point));
+		SprayFx[Wheel]->SetVariableFloat(TEXT("User.Amount"), float(Water));
+		SprayFx[Wheel]->SetVariableFloat(TEXT("User.Speed"), float(Speed));
+	}
+	else { Spray.Emit(apex::SprayField::Water, Source, Point, Velocity, Water, Dt); }
+	const double Dry = 1 - World->Wetness;
+	if (bGrass && !bLake) { Spray.Emit(apex::SprayField::Dust, Source, Point, Velocity, Dry * FMath::Clamp(Speed / 25 + Spin, 0.0, 1.0), Dt); }
+	if (!apex::InCity(Point.x, Point.y)) { Spray.Emit(apex::SprayField::Leaf, Source, Point, Velocity, (bGrass ? 1.0 : 0.35) * (0.3 + 0.7 * Dry) * apex::ForestDensity(Point.x, Point.y) * FMath::Clamp((Speed - 6) / 20, 0.0, 1.0), Dt); }
+	if (Wheel >= 2 && (bLake || World->Wetness > 0.35) && Speed > 1) { World->Surface->Ripple(Point, bLake ? 1.0 : 0.5); }
 }
 
 void AApexCar::UpdateVisuals(float DeltaSeconds)

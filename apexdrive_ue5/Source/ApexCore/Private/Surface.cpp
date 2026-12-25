@@ -148,4 +148,111 @@ SurfaceMesh BuildRain(double time, const Vec3& cam, const Vec3& camVel, double r
 	}
 	return m;
 }
+
+double SprayField::Random()
+{
+	seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17;
+	return static_cast<double>(seed >> 11) / 9007199254740992.0;
+}
+
+void SprayField::Emit(Kind kind, int source, const Vec3& contact, const Vec3& velocity, double amount, double dt)
+{
+	static const double rate[Kinds] = {150, 45, 16}; // частиц в секунду на колесо при amount = 1
+	const double speed = Length2D(velocity.x, velocity.y);
+	if (amount <= 0 || speed < 3 || dt <= 0) return;
+	double& debt = owed[source * Kinds + kind];
+	debt += rate[kind] * Clamp(amount, 0, 1) * std::min(dt, 0.1);
+	const double fx = velocity.x / speed, fy = velocity.y / speed;
+	for (; debt >= 1; debt -= 1)
+	{
+		if (particles[kind].size() >= static_cast<size_t>(kMax)) particles[kind].erase(particles[kind].begin(), particles[kind].begin() + kMax / 10);
+		const double side = Random() * 2 - 1, up = Random(), back = Random();
+		Particle p{};
+		p.floor = contact.z;
+		p.turn = Random() * 2 * kPi;
+		p.pos = contact + Vec3{-fx * 0.3 * back - fy * side * 0.14, -fy * 0.3 * back + fx * side * 0.14, 0.04};
+		if (kind == Water) // веер за колесом: часть скорости машины плюс разлёт вбок и вверх
+		{
+			p.vel = velocity * (0.35 + 0.35 * back) + Vec3{-fy * side, fx * side, 0} * (0.06 * speed + 0.6) + Vec3{0, 0, 0.7 + up * std::min(4.2, speed * 0.13)};
+			p.life = 0.45 + 0.55 * Random();
+			p.size = 0.07 + 0.10 * Random();
+		}
+		else if (kind == Dust)
+		{
+			p.vel = velocity * 0.22 + Vec3{-fy * side, fx * side, 0} * 0.9 + Vec3{0, 0, 0.5 + up * 1.1};
+			p.life = 1.1 + 1.3 * Random();
+			p.size = 0.16 + 0.12 * Random();
+		}
+		else // листья подхватывает воздух за машиной
+		{
+			p.vel = velocity * (0.30 + 0.35 * back) + Vec3{-fy * side, fx * side, 0} * (0.8 + 0.05 * speed) + Vec3{0, 0, 0.8 + up * std::min(3.4, speed * 0.10)};
+			p.life = 1.6 + 1.6 * Random();
+			p.size = 0.045 + 0.035 * Random();
+		}
+		particles[kind].push_back(p);
+	}
+}
+
+void SprayField::Step(double dt)
+{
+	dt = Clamp(dt, 0, 0.1);
+	static const double drag[Kinds] = {1.6, 2.2, 1.5}, gravity[Kinds] = {8.0, -0.15, 3.2};
+	for (int kind = 0; kind < Kinds; ++kind)
+	{
+		auto& list = particles[kind];
+		for (Particle& p : list)
+		{
+			p.age += dt;
+			p.vel = p.vel * std::exp(-drag[kind] * dt);
+			p.vel.z -= gravity[kind] * dt;
+			if (kind == Leaf) { p.vel.x += std::sin(p.age * 7 + p.turn) * 2.2 * dt; p.vel.y += std::cos(p.age * 6 + p.turn) * 2.2 * dt; }
+			p.pos = p.pos + p.vel * dt;
+			if (p.pos.z < p.floor + 0.01)
+			{
+				p.pos.z = p.floor + 0.01;
+				if (kind == Water) p.age = p.life; // капля упала
+				else p.vel = p.vel * std::exp(-6 * dt);
+			}
+		}
+		list.erase(std::remove_if(list.begin(), list.end(), [](const Particle& p) { return p.age >= p.life; }), list.end());
+	}
+}
+
+SurfaceMesh SprayField::Build(Kind kind, const Vec3& camera) const
+{
+	SurfaceMesh m;
+	for (const Particle& p : particles[kind])
+	{
+		const int base = static_cast<int>(m.vertices.size());
+		const double t = p.age / p.life;
+		if (kind == Leaf)
+		{
+			const double a = p.turn + p.age * 5, tilt = p.pos.z > p.floor + 0.03 ? std::sin(p.age * 9 + p.turn) : 0.1;
+			const Vec3 along = Vec3{std::cos(a), std::sin(a), tilt} * p.size, across = Vec3{-std::sin(a), std::cos(a), tilt * 0.4} * (p.size * 0.45), lift{0, 0, p.size * 0.25};
+			for (const Vec3& v : {p.pos - along, p.pos + across + lift, p.pos + along, p.pos - across + lift}) { m.vertices.push_back(v); m.normals.push_back({0, 0, 1}); m.alpha.push_back(std::fmod(p.turn * 3.7, 1.0)); }
+			for (int k : {0, 1, 2, 0, 2, 3}) m.triangles.push_back(base + k);
+			continue;
+		}
+		Vec3 view = camera - p.pos;
+		const double distance = Length(view);
+		if (distance < 0.4) continue; // не залеплять камеру
+		view = view * (1 / distance);
+		Vec3 right = Cross({0, 0, 1}, view);
+		const double rl = Length(right);
+		right = rl > 1e-3 ? right * (1 / rl) : Vec3{1, 0, 0};
+		const Vec3 up = Cross(view, right);
+		const double size = p.size * (kind == Water ? 1 + 3.2 * t : 1 + 5.0 * t);
+		// Капли вытянуты вдоль полёта, вблизи камеры пятно гаснет.
+		const double fade = (kind == Water ? 0.55 * (1 - t) : 0.32 * (1 - t) * std::min(1.0, t * 8)) * Clamp((distance - 0.4) / 1.5, 0, 1);
+		m.vertices.push_back(p.pos); m.normals.push_back({0, 0, 1}); m.alpha.push_back(fade);
+		constexpr int kRim = 8;
+		for (int k = 0; k < kRim; ++k)
+		{
+			const double a = 2 * kPi * k / kRim, r = size * (0.8 + 0.35 * std::sin(p.turn * 5 + k * 2.4));
+			m.vertices.push_back(p.pos + right * (std::cos(a) * r) + up * (std::sin(a) * r)); m.normals.push_back({0, 0, 1}); m.alpha.push_back(0);
+			for (int q : {0, k + 1, (k + 1) % kRim + 1}) m.triangles.push_back(base + q);
+		}
+	}
+	return m;
+}
 }

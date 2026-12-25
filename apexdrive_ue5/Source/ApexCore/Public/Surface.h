@@ -45,4 +45,25 @@ private:
 
 // Капли вокруг камеры: вытянуты вдоль скорости относительно наблюдателя, облако бесшовно следует за ним.
 APEXCORE_API SurfaceMesh BuildRain(double time, const Vec3& camera, const Vec3& cameraVelocity, double rain, int maxDrops);
+
+// Брызги, пыль и опавшая листва из-под колёс. Число частиц не зависит от частоты кадров.
+class APEXCORE_API SprayField
+{
+public:
+	enum Kind { Water, Dust, Leaf, Kinds };
+	static constexpr int kMax = 700; // на каждый вид
+	struct Particle { Vec3 pos, vel; double age, life, size, floor, turn; };
+	// amount 0..1; velocity — скорость машины, м/с. source — устойчивый номер колеса.
+	void Emit(Kind kind, int source, const Vec3& contact, const Vec3& velocity, double amount, double dt);
+	void Step(double dt);
+	// Мягкие пятна лицом к камере (alpha 0 по краю); листья — согнутые пластинки, alpha задаёт окраску.
+	SurfaceMesh Build(Kind kind, const Vec3& camera) const;
+	size_t Count(Kind kind) const { return particles[kind].size(); }
+	const std::vector<Particle>& Get(Kind kind) const { return particles[kind]; }
+private:
+	double Random();
+	std::vector<Particle> particles[Kinds];
+	std::map<int, double> owed; // доли частиц, накопленные колесом
+	uint64_t seed = 0x2545F4914F6CDD1Dull;
+};
 }

@@ -37,9 +37,13 @@ function Invoke-Python([string]$Name, [string]$Script) {
 $Models = @(Get-ChildItem "$Root\SourceArt\cars" -Recurse -Filter *.fbx -ErrorAction SilentlyContinue)
 $NeedCars = $Models.Count -and -not (Test-Path "$Root\Content\Cars\m5f90\SM_m5f90_Body.uasset")
 if (-not $Models.Count) { Write-Warning 'Моделей в SourceArt\cars нет: новые машины будут процедурными. Распакуйте архив моделей или запустите SourceArt\blender\build.py' }
+$NeedEnv = (Test-Path "$Root\SourceArt\env\SM_Tree_0.fbx") -and -not (Test-Path "$Root\Content\Env\SM_Tree_0.uasset")
+if (-not (Test-Path "$Root\SourceArt\env\SM_Tree_0.fbx") -and -not (Test-Path "$Root\Content\Env\SM_Tree_0.uasset")) { Write-Warning 'Моделей окружения в SourceArt\env нет: деревья и дома будут простыми фигурами' }
 if ($NeedCars) { Invoke-Python 'Модели и текстуры машин' 'import_cars.py' }
-if ($NeedCars -or -not (Test-Path "$Root\Content\Materials\M_ApexMirror.uasset")) { Invoke-Python 'Материалы' 'create_materials.py' }
-if ($NeedCars) { Invoke-Python 'Назначение материалов' 'import_cars.py -slots' }
+if ($NeedEnv) { Invoke-Python 'Модели и текстуры окружения' 'import_env.py' }
+if ($NeedCars -or $NeedEnv -or -not (Test-Path "$Root\Content\Materials\M_ApexGround.uasset")) { Invoke-Python 'Материалы' 'create_materials.py' }
+if ($NeedCars) { Invoke-Python 'Материалы на машинах' 'import_cars.py -slots' }
+if ($NeedEnv) { Invoke-Python 'Материалы на окружении' 'import_env.py -slots' }
 $Common = @('BuildCookRun', "-project=$Project", '-noP4', '-utf8output', "-clientconfig=$Config", '-build', '-cook', '-stage', '-pak', '-archive', "-archivedirectory=$Out")
 
 if ($Target -in 'Win64', 'All') {

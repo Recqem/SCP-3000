@@ -9,15 +9,19 @@ class AApexSurface;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UHierarchicalInstancedStaticMeshComponent;
+class ULocalFogVolumeComponent;
 class UMaterialInstanceDynamic;
+class UPostProcessComponent;
 class UProceduralMeshComponent;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UVolumetricCloudComponent;
+struct FPostProcessSettings;
+namespace apex { struct GroundMesh; }
 
-// Процедурный открытый мир 4x4 км, небо, погода и трафик. Не требует ни одного бинарного ассета.
+// Процедурный открытый мир 4x4 км, небо, погода и трафик. Модели берёт из /Game/Env, без них ставит простые фигуры.
 UCLASS()
 class APEXGAME_API AApexWorld : public AActor
 {
@@ -35,6 +39,7 @@ public:
 	static FString RoadName(const std::string& Id);
 
 	UPROPERTY() TObjectPtr<AApexSurface> Surface;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RoadMaterial; // сюда же пишется рябь на лужах
 
 	apex::RoadNetwork Net;
 	apex::TrafficSim Traffic;
@@ -47,7 +52,10 @@ private:
 	void BuildTerrain();
 	void BuildRoads();
 	void Scatter();
-	UHierarchicalInstancedStaticMeshComponent* MakeInstances(const TCHAR* CustomPath, const TCHAR* EngineMesh, UMaterialInstanceDynamic* Material, bool bCollide);
+	static void SetLook(FPostProcessSettings& P);
+	void AddGround(const apex::GroundMesh& Data, UMaterialInstanceDynamic* Material, bool bRoad);
+	// nullptr, если модели нет и заменить её нечем
+	UHierarchicalInstancedStaticMeshComponent* MakeInstances(const FString& CustomPath, const TCHAR* EngineMesh, const FLinearColor& Color, bool bCollide, double CullMeters);
 
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Moon;
@@ -55,6 +63,9 @@ private:
 	UPROPERTY() TObjectPtr<USkyAtmosphereComponent> Atmosphere;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Clouds;
+	UPROPERTY() TObjectPtr<ULocalFogVolumeComponent> Mist;
+	UPROPERTY() TObjectPtr<UPostProcessComponent> Look;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GroundMaterial;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Meshes;
 	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Instances;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TrafficCars;
@@ -62,6 +73,6 @@ private:
 
 	TMap<int32, std::vector<double>> OffsetCache;
 	TMap<FString, apex::RacingLine> LineCache;
-	double TargetRain = 0;
+	double TargetRain = 0, TrafficLift = 0;
 	float AppliedWetness = -1;
 };

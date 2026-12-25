@@ -21,6 +21,8 @@ public:
 
 	apex::GrassField Grass;
 	apex::SkidMarks Skids;
+	apex::SprayField Spray;
+	void Ripple(const apex::Vec3& Point, double Strength); // круг на луже или озере
 
 private:
 	UProceduralMeshComponent* MakeMesh();
@@ -28,12 +30,16 @@ private:
 	void BuildWater();
 	void TickGrass(const FVector& Camera, double Now);
 	void TickSkids();
+	void TickSpray(const FVector& Camera, float DeltaSeconds);
+	void TickRipples(float DeltaSeconds);
 	void TickRain(const FVector& Camera, double Now, float DeltaSeconds);
 
 	struct FTile { apex::GrassField::Key Key; int32 Slot; };
 	UPROPERTY() TObjectPtr<AApexWorld> World;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> GrassMeshes; // пул
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> SkidMeshes;
+	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> SprayMeshes;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> SprayMaterials;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> RainMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> WaterMesh;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GrassMaterial;
@@ -50,4 +56,6 @@ private:
 	int32 RefreshIndex = 0;
 	FVector LastCamera = FVector::ZeroVector;
 	bool bRainVisible = false;
+	FVector4f Rings[4] = {}; // центр в см, сила, возраст в секундах
+	int32 NextRing = 0;
 };

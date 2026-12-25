@@ -10,6 +10,8 @@ file(GLOB CORE_SRC ${CORE}/Private/*.cpp)
 list(FILTER CORE_SRC EXCLUDE REGEX "ApexCoreModule.cpp$") # только для UE
 add_executable(apexcore_tests test_main.cpp ${CORE_SRC})
 target_include_directories(apexcore_tests PRIVATE ${CORE}/Public)
+add_executable(dump_slice dump_slice.cpp ${CORE_SRC}) # кусок мира для рендера в Blender
+target_include_directories(dump_slice PRIVATE ${CORE}/Public)
 if(MSVC)
   target_compile_options(apexcore_tests PRIVATE /W4 /utf-8)
 else()
