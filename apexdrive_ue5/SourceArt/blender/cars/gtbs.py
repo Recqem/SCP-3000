@@ -1,4 +1,4 @@
-"""Mercedes-AMG GT Black Series (C190). Габариты 4,622 x 2,007 x 1,264 м без антикрыла, база 2,630 м, колея 1,703/1,684 м (данные Mercedes-Benz)."""
+"""Mercedes-AMG GT Black Series (C190). Габариты 4,622 x 2,007 x 1,264 м без антикрыла, база 2,630 м, колея 1,703/1,684 м (по памяти, с источником не сверено)."""
 from kit import car, mirrored, roofline, wing
 
 CAR = car(

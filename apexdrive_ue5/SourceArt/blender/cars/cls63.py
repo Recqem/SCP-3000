@@ -1,4 +1,4 @@
-"""Mercedes-AMG CLS 63 S (C218). Габариты 4,996 x 1,881 x 1,416 м, база 2,874 м, колея 1,631/1,600 м (данные Mercedes-Benz)."""
+"""Mercedes-AMG CLS 63 S (C218). Габариты 4,996 x 1,881 x 1,416 м, база 2,874 м, колея 1,631/1,600 м (по памяти, с источником не сверено)."""
 from kit import car, mirrored, roofline
 
 CAR = car(

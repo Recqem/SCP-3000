@@ -1,4 +1,4 @@
-"""Mercedes-AMG GT 63 S 4-Door (X290). Габариты 5,054 x 1,953 x 1,447 м, база 2,951 м, колея 1,670/1,664 м (данные Mercedes-Benz)."""
+"""Mercedes-AMG GT 63 S 4-Door (X290). Габариты 5,054 x 1,953 x 1,447 м, база 2,951 м, колея 1,670/1,664 м (по памяти, с источником не сверено)."""
 from kit import car, mirrored, roofline
 
 CAR = car(

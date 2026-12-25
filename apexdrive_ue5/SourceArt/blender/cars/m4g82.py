@@ -1,4 +1,4 @@
-"""BMW M4 Competition (G82). Габариты 4,794 x 1,887 x 1,393 м, база 2,857 м, колея 1,617/1,605 м (данные BMW)."""
+"""BMW M4 Competition (G82). Габариты 4,794 x 1,887 x 1,393 м, база 2,857 м, колея 1,617/1,605 м (по памяти, с источником не сверено)."""
 from cars.m3g80 import SPEC as BASE
 from kit import car, mirrored, roofline
 

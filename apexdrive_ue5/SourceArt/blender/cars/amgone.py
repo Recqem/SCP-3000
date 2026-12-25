@@ -1,4 +1,4 @@
-"""Mercedes-AMG ONE (C298). Габариты 4,756 x 2,010 x 1,261 м, база 2,720 м (данные Mercedes-Benz); колея 1,692/1,644 м подобрана по фото."""
+"""Mercedes-AMG ONE (C298). Габариты 4,756 x 2,010 x 1,261 м, база 2,720 м (по памяти, с источником не сверено), колея 1,692/1,644 м подобрана на глаз."""
 import numpy as np
 from builder import loft
 from kit import car, mirrored, roofline, wing

@@ -1,4 +1,4 @@
-"""Mercedes-Benz SLS AMG (C197). Габариты 4,638 x 1,939 x 1,262 м, база 2,680 м, колея 1,682/1,653 м (данные Mercedes-Benz)."""
+"""Mercedes-Benz SLS AMG (C197). Габариты 4,638 x 1,939 x 1,262 м, база 2,680 м, колея 1,682/1,653 м (по памяти, с источником не сверено)."""
 from kit import car, mirrored, roofline
 
 CAR = car(

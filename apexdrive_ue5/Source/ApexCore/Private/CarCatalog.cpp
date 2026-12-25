@@ -18,7 +18,7 @@ static CarSpec Make(const char* id, const char* name, int price, DriveType d, do
 	return c;
 }
 
-// Машины с моделями из SourceArt/blender: колея и шины по заводским данным, характер мотора свой.
+// Машины с моделями из SourceArt/blender: свои колея, шины и характер мотора. Числа 27 машин, добавленных после M5, RS 6 и E 63, по памяти и с источниками не сверены.
 enum class Unit { TurboV8, FlatTurboV8, V8, TurboSix, Six, TurboFive, V10, HybridV6, Electric };
 
 static CarSpec Detailed(CarSpec c, Unit unit, double track, double radius, double shift, double torqueRpm, double launchRpm, double hz)

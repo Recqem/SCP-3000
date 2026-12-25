@@ -150,7 +150,8 @@ def showroom(cars):
     floor.set_actor_scale3d(unreal.Vector(100, 100, 1))
     lighting(actors, -42, 150)
     for i, car in enumerate(cars):
-        where = unreal.Vector(0, (i - (len(cars) - 1) / 2) * 320, 0)
+        row, wide = i // 10, min(10, len(cars))  # ряды по десять
+        where = unreal.Vector(-row * 750, (i % 10 - (wide - 1) / 2) * 320, 0)
         actor = actors.spawn_actor_from_class(LIB.load_blueprint_class(f"/Game/Cars/{car}/BP_{car}"), where, zero)
         actor.set_actor_label(car)
     save_map(path, unreal.Vector(900, -650, 260), unreal.Rotator(roll=0, pitch=-10, yaw=144))
@@ -197,7 +198,7 @@ def autumn_road(cars):
         x, y, z, yaw = data["path"][60 + metres // 2]
         a = math.radians(yaw)
         return unreal.Vector(x - math.sin(a) * side * 100, y + math.cos(a) * side * 100, z + lift), yaw
-    for i, car in enumerate(cars):
+    for i, car in enumerate(cars[:8]):  # больше на кусок дороги не нужно, остальные стоят в ApexShowroom
         where, yaw = spot(i * 14, 1.7 if i % 2 == 0 else -1.7)
         actor = actors.spawn_actor_from_class(LIB.load_blueprint_class(f"/Game/Cars/{car}/BP_{car}"), where, unreal.Rotator(roll=0, pitch=0, yaw=yaw))
         actor.set_actor_label(car)

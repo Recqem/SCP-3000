@@ -1,4 +1,4 @@
-"""Mercedes-AMG G 63 (W463A). Габариты 4,873 x 1,984 x 1,969 м, база 2,890 м, колея 1,651/1,652 м (данные Mercedes-Benz)."""
+"""Mercedes-AMG G 63 (W463A). Габариты 4,873 x 1,984 x 1,969 м, база 2,890 м, колея 1,651/1,652 м (по памяти, с источником не сверено)."""
 import numpy as np
 from builder import box, lathe, place, rot, tube
 from kit import car, mirrored

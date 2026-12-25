@@ -162,7 +162,7 @@ def emblem(B, node, kind, z, r, ahead, x=None):
         B.node(node).add("Badge", place(disc if n[0] >= 0 else place(disc, rot=rot("z", 180)), p + n * .003, rot("y", tilt)))
 
 
-def wing(B, x, z, span, chord, posts, mat="Carbon", node="Trunk", thick=.022, bend=.0, post_x=0.0, foot=None):
+def wing(B, x, z, span, chord, posts, mat="Carbon", node="Trunk", thick=.022, bend=.0, post_x=0.0, foot=None, tip=.11):
     """Антикрыло: профиль поперёк машины, стойки и концевые шайбы."""
     t = np.linspace(0, 1, 14)
     up = thick * (2.9 * np.sqrt(t) - 1.3 * t - 3.5 * t ** 2 + 2.8 * t ** 3 - .9 * t ** 4)
@@ -174,7 +174,7 @@ def wing(B, x, z, span, chord, posts, mat="Carbon", node="Trunk", thick=.022, be
     n = B.node(node)
     n.add(mat, loft(secs, angle=50))
     for s in (1, -1):
-        n.add(mat, box((x, s * span / 2, z - bend - .02), (chord * 1.05, .008, .11), .003))
+        n.add(mat, box((x, s * span / 2, z - bend - .02), (chord * 1.05, .008, tip), .003))
         if posts:
             zd = foot if foot is not None else B.shell.z[np.argmin((B.shell.x - x - post_x) ** 2 + (B.shell.y - s * posts) ** 2 + 9 * (B.shell.z < .6))] - .02
             n.add("BlackGloss", loft([[(x + post_x * (1 - k) + dx, s * posts + dy, zd + (z - zd) * k) for dx, dy in ((.05, -.007), (.05, .007), (-.05, .007), (-.05, -.007))] for k in (0, 1)]))
@@ -205,7 +205,7 @@ def nose_parts(B, c):
             if o.pop("proud", 0):
                 B.hole(frame)
                 holes.append(frame)
-                B.on("Body", frame, rim, .010, -.05)
+                B.on("Body", frame, rim, .010, -g[3].get("back", .07))    # до задней стенки: в щели не видно кузов
             else:
                 B.on("Body", band(f, wide), rim, .004, -.03)
         grille(B, "Body", f, **dict(dict(depth=.02, pattern="honey", size=.030, wall=.005), **o))
