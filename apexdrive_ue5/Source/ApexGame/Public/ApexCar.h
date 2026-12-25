@@ -2,12 +2,14 @@
 #include "CoreMinimal.h"
 #include "CarState.h"
 #include "Components/SynthComponent.h"
+#include "EngineSound.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/CriticalSection.h"
 #include "VehicleSim.h"
-#include <atomic>
 #include "ApexCar.generated.h"
 
 class AApexWorld;
+class UApexCarModel;
 class UBoxComponent;
 class UCameraComponent;
 class UMaterialInstanceDynamic;
@@ -17,22 +19,24 @@ class USpotLightComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
 
-// Синтез звука мотора: гармоники порядка вспышек + шум впуска. Без внешних семплов.
+// Звук мотора, турбины и шин. Синтез — в ядре (EngineSound), здесь только мост к звуковому потоку.
 UCLASS()
 class APEXGAME_API UApexEngineAudio : public USynthComponent
 {
 	GENERATED_BODY()
 public:
-	void SetEngine(float Rpm, float Throttle, int32 Cylinders);
+	void Setup(const apex::CarSpec& Car); // новая машина: холодный запуск
+	void Listen(const apex::SoundInput& Input);
 protected:
 	virtual bool Init(int32& SampleRate) override;
 	virtual int32 OnGenerateAudio(float* OutAudio, int32 NumSamples) override;
 private:
-	std::atomic<float> TargetRpm{800.f}, TargetThrottle{0.f};
-	std::atomic<int32> CylinderCount{6};
-	float SmoothRpm = 800.f, SmoothThrottle = 0.f, NoiseState = 0.f, Rate = 48000.f;
-	double Phase = 0;
-	uint32 Seed = 12345;
+	FCriticalSection Lock;
+	apex::EngineSound Sound;
+	apex::SoundSpec Spec;
+	apex::SoundInput Next;
+	double Rate = 48000;
+	std::string CarId;
 };
 
 UCLASS()
@@ -51,6 +55,7 @@ public:
 	void EndReplay();
 	void NextCamera();
 	void ToggleHeadlights();
+	void ToggleDoors(); // двери, капот и багажник, только на месте
 	void SetPlayerDriven(bool bPlayer);
 
 	double SpeedMs() const { return LocalVelocity.x; }
@@ -74,10 +79,11 @@ private:
 	void OnHit(UPrimitiveComponent* HitComponent, AActor* Other, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 	void UploadBody(bool bCreate);
 	void UpdateVisuals(float DeltaSeconds);
+	void SetCamera(int32 Mode);
 
 	UPROPERTY() TObjectPtr<UBoxComponent> Box;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> CustomBody;
+	UPROPERTY() TObjectPtr<UApexCarModel> Model;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Lamps;
 	UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
@@ -90,7 +96,6 @@ private:
 	apex::BodyMesh Pristine, Mesh;
 	apex::Vec3 LocalVelocity;
 	int32 CameraMode = 0;
-	int32 Cylinders = 6;
 	bool bCrashed = false;
 	bool bReplaying = false;
 	double LastDent = -1;

@@ -31,9 +31,15 @@ if (Get-Command cmake -ErrorAction SilentlyContinue) {
 } else { Write-Warning 'CMake не найден, тесты ядра пропущены' }
 
 Invoke-Step 'Сборка редактора' { & $Ubt ApexDriveEditor Win64 Development "-Project=$Project" -WaitMutex }
-if (-not (Test-Path "$Root\Content\Materials\M_ApexWater.uasset")) {
-	Invoke-Step 'Материалы' { & $Editor $Project -run=pythonscript "-script=$Root\Content\Python\create_materials.py" -unattended -nosplash }
+function Invoke-Python([string]$Name, [string]$Script) {
+	Invoke-Step $Name { & $Editor $Project -run=pythonscript "-script=$Root\Content\Python\$Script" -unattended -nosplash }
 }
+$Models = @(Get-ChildItem "$Root\SourceArt\cars" -Recurse -Filter *.fbx -ErrorAction SilentlyContinue)
+$NeedCars = $Models.Count -and -not (Test-Path "$Root\Content\Cars\m5f90\SM_m5f90_Body.uasset")
+if (-not $Models.Count) { Write-Warning 'Моделей в SourceArt\cars нет: новые машины будут процедурными. Распакуйте архив моделей или запустите SourceArt\blender\build.py' }
+if ($NeedCars) { Invoke-Python 'Модели и текстуры машин' 'import_cars.py' }
+if ($NeedCars -or -not (Test-Path "$Root\Content\Materials\M_ApexMirror.uasset")) { Invoke-Python 'Материалы' 'create_materials.py' }
+if ($NeedCars) { Invoke-Python 'Назначение материалов' 'import_cars.py -slots' }
 $Common = @('BuildCookRun', "-project=$Project", '-noP4', '-utf8output', "-clientconfig=$Config", '-build', '-cook', '-stage', '-pak', '-archive', "-archivedirectory=$Out")
 
 if ($Target -in 'Win64', 'All') {

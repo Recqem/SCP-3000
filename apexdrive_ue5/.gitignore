@@ -7,3 +7,8 @@ Build/Out/
 *.sln
 Plugins/
 ApexDrive_UE5_Source.zip
+
+# модели и текстуры генерирует SourceArt/blender, они слишком тяжёлые для git
+SourceArt/cars/
+SourceArt/textures/
+__pycache__/

@@ -1,4 +1,5 @@
 ﻿#include "ApexHUD.h"
+#include "CarRig.h"
 #include "ApexCar.h"
 #include "ApexCommon.h"
 #include "ApexController.h"
@@ -46,7 +47,7 @@ void AApexHUD::Back()
 	{
 	case EApexPage::Main: break;
 	case EApexPage::Pause: Open(EApexPage::None); PlayerOwner->SetPause(false); break;
-	case EApexPage::Tuning: case EApexPage::Paint: Open(EApexPage::Garage); break;
+	case EApexPage::Tuning: case EApexPage::Suspension: case EApexPage::Paint: Open(EApexPage::Garage); break;
 	case EApexPage::Keys: Open(EApexPage::Controls); break;
 	case EApexPage::Garage:
 		Game()->SelectCar(Settings()->Profile.current); // осмотренная, но не купленная машина возвращается в салон
@@ -109,10 +110,25 @@ TArray<AApexHUD::FItem> AApexHUD::BuildPage(FString& Title)
 		});
 		Items.Add({FString::Printf(TEXT("%.0f л.с.   %.0f Н·м   %.0f кг   %s"), Car->powerW / 735.5, Car->torqueNm, Car->mass,
 			Car->drive == apex::DriveType::AWD ? TEXT("полный") : Car->drive == apex::DriveType::RWD ? TEXT("задний") : TEXT("передний")), FString(), nullptr, nullptr});
+		Button(TEXT("Двери, капот, багажник"), [G] { G->Player->ToggleDoors(); });
+		Button(TEXT("Камера"), [G] { G->Player->NextCamera(); });
 		if (bOwned)
 		{
 			Button(TEXT("Тюнинг"), [this] { Open(EApexPage::Tuning); });
+			Button(TEXT("Подвеска"), [this] { Open(EApexPage::Suspension); });
 			Button(TEXT("Покраска и винилы"), [this] { Open(EApexPage::Paint); });
+			// Диски берутся с детальных моделей; первая позиция — заводские.
+			const std::string Now = S->CurrentCar().wheels;
+			const apex::CarSpec* Donor = apex::FindCar(Now);
+			Slider(TEXT("Диски"), Donor ? FString::Printf(TEXT("от %s"), UTF8_TO_TCHAR(Donor->name.c_str())) : FString::Printf(TEXT("заводские (смена %d кр.)"), apex::kWheelPrice), [S, G, Now](int32 D)
+			{
+				std::vector<std::string> Sets = {std::string()};
+				for (const apex::CarRig& Rig : apex::Rigs()) { if (Rig.id != S->Profile.current) { Sets.push_back(Rig.id); } }
+				const int32 Num = int32(Sets.size());
+				int32 At = 0;
+				for (int32 i = 0; i < Num; ++i) { if (Sets[i] == Now) { At = i; } }
+				if (apex::FitWheels(S->Profile, Sets[(At + D + Num) % Num])) { G->RefreshCar(); }
+			});
 		}
 		else
 		{
@@ -141,6 +157,22 @@ TArray<AApexHUD::FItem> AApexHUD::BuildPage(FString& Title)
 		Slider(TEXT("Главная передача"), FString::Printf(TEXT("%.2f"), T.finalDriveScale), [S, G](int32 D) { double& V = S->CurrentCar().tuning.finalDriveScale; V = FMath::Clamp(V + D * 0.02, 0.8, 1.2); G->RefreshCar(); });
 		Slider(TEXT("Тормозной баланс (перед)"), FString::Printf(TEXT("%.0f%%"), T.brakeBias * 100), [S, G](int32 D) { double& V = S->CurrentCar().tuning.brakeBias; V = FMath::Clamp(V + D * 0.01, 0.4, 0.8); G->RefreshCar(); });
 		Slider(TEXT("Баланс сцепления"), FString::Printf(TEXT("%+.0f%%"), T.camberGrip * 100), [S, G](int32 D) { double& V = S->CurrentCar().tuning.camberGrip; V = FMath::Clamp(V + D * 0.01, -0.03, 0.03); G->RefreshCar(); });
+		break;
+	}
+
+	case EApexPage::Suspension:
+	{
+		Title = TEXT("ПОДВЕСКА");
+		const apex::Tuning& T = S->CurrentCar().tuning;
+		auto Percent = [&](const TCHAR* Label, double apex::Tuning::*Member, double Low, double High)
+		{
+			Slider(Label, FString::Printf(TEXT("%.0f%%"), T.*Member * 100), [S, G, Member, Low, High](int32 D) { double& V = S->CurrentCar().tuning.*Member; V = FMath::Clamp(V + D * 0.05, Low, High); G->RefreshCar(); });
+		};
+		Percent(TEXT("Пружины"), &apex::Tuning::springs, 0.7, 1.6);
+		Percent(TEXT("Амортизаторы"), &apex::Tuning::dampers, 0.6, 1.6);
+		Percent(TEXT("Стабилизатор спереди"), &apex::Tuning::antiRollFront, 0.4, 1.8);
+		Percent(TEXT("Стабилизатор сзади"), &apex::Tuning::antiRollRear, 0.4, 1.8);
+		Slider(TEXT("Клиренс"), FString::Printf(TEXT("%+.0f мм"), T.rideHeight * 1000), [S, G](int32 D) { double& V = S->CurrentCar().tuning.rideHeight; V = FMath::Clamp(V + D * 0.005, -0.04, 0.03); G->RefreshCar(); });
 		break;
 	}
 

@@ -12,7 +12,7 @@ UENUM()
 enum class EApexAction : uint8
 {
 	Throttle, Brake, SteerLeft, SteerRight, Handbrake, Clutch, ShiftUp, ShiftDown, Camera, LookBack, Reset, Headlights,
-	Photo, Replay, Pause, Count
+	Photo, Replay, Pause, Doors, Count
 };
 
 USTRUCT()
@@ -21,11 +21,12 @@ struct FApexSavedCar
 	GENERATED_BODY()
 	UPROPERTY() FString Id;
 	UPROPERTY() TArray<int32> Parts;      // engine, tires, brakes, weight, gearbox, aero
-	UPROPERTY() TArray<double> Setup;     // finalDriveScale, brakeBias, camberGrip
+	UPROPERTY() TArray<double> Setup;     // finalDriveScale, brakeBias, camberGrip, затем подвеска: springs, dampers, rideHeight, antiRollFront, antiRollRear
 	UPROPERTY() FLinearColor Paint = FLinearColor::Red;
 	UPROPERTY() float Metallic = 0.6f;
 	UPROPERTY() float Roughness = 0.25f;
 	UPROPERTY() int32 Livery = 0;
+	UPROPERTY() FString Wheels;           // чьи диски, пусто — свои
 };
 
 UCLASS()

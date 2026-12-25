@@ -50,7 +50,7 @@ private:
 	std::deque<ReplayFrame> frames;
 };
 
-struct OwnedCar { Tuning tuning; float color[3] = {.6f, .02f, .02f}; float metallic = .6f, roughness = .25f; int livery = 0; };
+struct OwnedCar { Tuning tuning; float color[3] = {.6f, .02f, .02f}; float metallic = .6f, roughness = .25f; int livery = 0; std::string wheels; }; // wheels: id машины, чьи диски стоят; пусто — свои
 
 struct Profile
 {
@@ -61,6 +61,8 @@ struct Profile
 };
 APEXCORE_API bool BuyCar(Profile& p, const std::string& id);
 APEXCORE_API bool Upgrade(Profile& p, int Tuning::*part); // текущая машина, +1 уровень
+constexpr int kWheelPrice = 2500;
+APEXCORE_API bool FitWheels(Profile& p, const std::string& set); // пусто — вернуть заводские, бесплатно
 APEXCORE_API int RaceReward(int position, int racers, double km, double difficulty);
 
 struct BenchResult { int frames = 0; double avgFps = 0, low1 = 0, low01 = 0, maxMs = 0, p99Ms = 0; };

@@ -2,26 +2,19 @@
 
 Имена параметров (Color, Roughness, Metallic, Wetness, Dirt, Livery, Damage) использует код в Source/ApexGame.
 """
+import os
+import sys
+
 import unreal
+
+ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+sys.path[:0] = [os.path.join(ROOT, "Content", "Python"), os.path.join(ROOT, "SourceArt", "blender")]
+from apex_hlsl import CLUSTER, DIRT, DROPS, PAINT_COLOR, SCREEN  # noqa: E402
+from mats import CLEAR, MATS, TILES  # noqa: E402
 
 MEL = unreal.MaterialEditingLibrary
 FOLDER = "/Game/Materials"
 
-# Полосы по UV кузова (U вдоль, V поперёк), грязь снизу и сзади, износ лака от повреждений.
-PAINT_COLOR = """
-float side = abs(UV.y - 0.5);
-float stripes = step(0.03, side) * step(side, 0.12);
-float diagonal = step(0.5, frac((UV.x + UV.y) * 4.0));
-float twoTone = step(UV.x, 0.45);
-float mask = Livery < 0.5 ? 0.0 : Livery < 1.5 ? stripes : Livery < 2.5 ? diagonal * 0.8 : twoTone;
-float3 c = lerp(Color.rgb, dot(Color.rgb, float3(0.3, 0.6, 0.1)) > 0.35 ? float3(0.02, 0.02, 0.025) : float3(0.8, 0.8, 0.78), mask);
-return lerp(c, float3(0.16, 0.12, 0.08), DirtMask);
-"""
-PAINT_DIRT = """
-float3 p = WorldPos * 0.05;
-float n = frac(sin(dot(floor(p), float3(12.9898, 78.233, 37.719))) * 43758.5453);
-return saturate(Dirt * (0.55 + 0.45 * n) * 1.2);
-"""
 ROAD_NOISE = """
 float2 g = floor(WorldPos.xy * 0.6);
 float grain = frac(sin(dot(g, float2(12.9898, 78.233))) * 43758.5453);
@@ -118,18 +111,111 @@ def road():
     g.finish()
 
 
+def bump(g, drops, base=None):
+    """Капли поверх собственной нормали материала."""
+    inputs = {"D": drops}
+    if base:
+        inputs["N"] = base
+    g.out(g.custom("return normalize(float3(" + ("N.xy * (1.0 - D.z)" if base else "float2(0.0, 0.0)") + " + D.xy, 1.0));", F3, inputs), MP.MP_NORMAL)
+
+
+def drops_and_dirt(g):
+    """Общие для лака и стёкол капли и грязь; узор привязан к развёртке и не плывёт при движении."""
+    uv, wet, dirt = g.node(unreal.MaterialExpressionTextureCoordinate), g.scalar("Wetness", 0.0), g.scalar("Dirt", 0.0)
+    return (g.custom(DROPS, F3, {"UV": uv, "Wet": wet, "T": g.node(unreal.MaterialExpressionTime)}),
+            g.custom(DIRT, F1, {"UV": uv, "Dirt": dirt}), wet)
+
+
 def paint():
     g = Graph("M_ApexPaint")
     g.mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
     color, rough, metal = g.vector("Color", (0.6, 0.02, 0.02, 1)), g.scalar("Roughness", 0.25), g.scalar("Metallic", 0.6)
-    dirt, wet, damage, livery = g.scalar("Dirt", 0.0), g.scalar("Wetness", 0.0), g.scalar("Damage", 0.0), g.scalar("Livery", 0.0)
-    mask = g.custom(PAINT_DIRT, F1, {"WorldPos": g.node(unreal.MaterialExpressionWorldPosition), "Dirt": dirt})
-    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
-    g.out(g.custom(PAINT_COLOR, F3, {"UV": uv, "Color": color, "Livery": livery, "DirtMask": mask}), MP.MP_BASE_COLOR)
+    damage, livery, imported = g.scalar("Damage", 0.0), g.scalar("Livery", 0.0), g.scalar("Imported", 0.0)
+    drops, mask, wet = drops_and_dirt(g)
+    # У импортированных машин вид сверху для винила лежит во второй развёртке, у заготовки — в первой.
+    plan = g.custom("return lerp(A, B, K);", F2, {"A": g.node(unreal.MaterialExpressionTextureCoordinate), "B": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1), "K": imported})
+    g.out(g.custom(PAINT_COLOR, F3, {"UV": plan, "Color": color, "Livery": livery, "DirtMask": mask}), MP.MP_BASE_COLOR)
     g.out(g.custom("return Metal * (1.0 - D);", F1, {"Metal": metal, "D": mask}), MP.MP_METALLIC)
     g.out(g.custom("return lerp(Rough, 0.9, D);", F1, {"Rough": rough, "D": mask}), MP.MP_ROUGHNESS)
     g.out(g.custom("return saturate(1.0 - D - 0.5 * Damage);", F1, {"D": mask, "Damage": damage}), MP.MP_CUSTOM_DATA_0)
     g.out(g.custom("return lerp(0.06 + 0.4 * Damage, 0.02, Wet);", F1, {"Damage": damage, "Wet": wet}), MP.MP_CUSTOM_DATA_1)
+    flakes = texture("Flakes", "N")
+    bump(g, drops, sample(g, flakes, "N", 0.05) if flakes else None)
+    g.finish()
+
+
+def texture(name, kind):
+    """Карта 4K из SourceArt/textures, если её уже импортировал import_cars.py."""
+    path = f"/Game/Cars/Textures/T_{name}_{kind}"
+    return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+
+
+def sample(g, asset, kind, size):
+    kinds = {"N": unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, "ORM": unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, "C": unreal.MaterialSamplerType.SAMPLERTYPE_COLOR}
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate, u_tiling=1.0 / size, v_tiling=1.0 / size)
+    node = g.node(unreal.MaterialExpressionTextureSample, texture=asset, sampler_type=kinds[kind])
+    if not MEL.connect_material_expressions(uv, "", node, ""):
+        raise RuntimeError(f"{g.path}: UV was not connected")
+    return node
+
+
+def car_slot(name):
+    """Материал слота модели: цвет и числа берутся из mats.py, тех же, что в Blender."""
+    color, metal, rough, extra = MATS[name]
+    g = Graph(f"M_Car_{name}")
+    base = g.vector("Color", (*color, 1))
+    if name in CLEAR:
+        g.mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+        g.mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+        g.mat.set_editor_property("two_sided", True)
+        drops, mask, _ = drops_and_dirt(g)
+        g.out(g.custom("return lerp(Color.rgb, float3(0.16, 0.12, 0.08), D);", F3, {"Color": base, "D": mask}), MP.MP_BASE_COLOR)
+        g.out(g.custom("return lerp(0.02, 0.8, D);", F1, {"D": mask}), MP.MP_ROUGHNESS)
+        g.out(g.custom(f"return saturate({extra['alpha']} + 0.10 * W.z + 0.6 * D);", F1, {"W": drops, "D": mask}), MP.MP_OPACITY)
+        g.out(g.scalar("Specular", 1.0), MP.MP_SPECULAR)
+        bump(g, drops)
+        g.finish(nanite=False)
+        return
+    g.out(g.scalar("Metallic", metal), MP.MP_METALLIC)
+    if extra.get("coat"):
+        g.mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+        g.out(g.scalar("Coat", extra["coat"]), MP.MP_CUSTOM_DATA_0)
+        g.out(g.scalar("CoatRoughness", 0.03), MP.MP_CUSTOM_DATA_1)
+    if name in ("Cluster", "Screen"):
+        uv, glow = g.node(unreal.MaterialExpressionTextureCoordinate), g.scalar("Glow", 1.0)
+        inputs = {"UV": uv, "Glow": glow}
+        if name == "Cluster":
+            inputs.update({"Speed": g.scalar("Speed", 0), "Rpm": g.scalar("Rpm", 0), "Redline": g.scalar("Redline", 7000), "Gear": g.scalar("Gear", 0), "MaxSpeed": g.scalar("MaxSpeed", 330), "Style": g.scalar("Style", 0)})
+        else:
+            inputs["T"] = g.node(unreal.MaterialExpressionTime)
+        g.out(g.custom(CLUSTER if name == "Cluster" else SCREEN, F3, inputs), MP.MP_EMISSIVE_COLOR)
+    elif "emit" in extra:
+        g.out(g.custom("return Color.rgb * Glow;", F3, {"Color": base, "Glow": g.scalar("Glow", extra["emit"])}), MP.MP_EMISSIVE_COLOR)
+    tile, size, power = TILES.get(name, (None, 1, 0))
+    normal, orm, tint = (texture(tile, k) if tile else None for k in ("N", "ORM", "C"))
+    if normal:
+        g.out(g.custom(f"return normalize(float3(N.xy * {power}, N.z));", F3, {"N": sample(g, normal, "N", size)}), MP.MP_NORMAL)
+    if orm:
+        maps = sample(g, orm, "ORM", size)
+        g.out(g.custom("return M.r;", F1, {"M": maps}), MP.MP_AMBIENT_OCCLUSION)
+        g.out(g.custom("return M.g;", F1, {"M": maps}), MP.MP_ROUGHNESS)
+    else:
+        g.out(g.scalar("Roughness", rough), MP.MP_ROUGHNESS)
+    g.out(g.custom("return C.rgb;", F3, {"C": sample(g, tint, "C", size)}) if tint else base, MP.MP_BASE_COLOR)
+    g.finish()
+
+
+def mirror():
+    g = Graph("M_ApexMirror")
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    flip = g.custom("return float2(1.0 - UV.x, UV.y);", F2, {"UV": uv})  # камера смотрит назад, зеркало меняет лево и право
+    image = g.node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name="Reflection")
+    if not MEL.connect_material_expressions(flip, "", image, ""):
+        raise RuntimeError("mirror UV was not connected")
+    g.out(g.custom("return P.rgb * 0.9;", F3, {"P": image}), MP.MP_EMISSIVE_COLOR)
+    g.out(g.scalar("Metallic", 0.0), MP.MP_METALLIC)
+    g.out(g.scalar("Roughness", 0.05), MP.MP_ROUGHNESS)
+    g.out(g.vector("Color", (0, 0, 0, 1)), MP.MP_BASE_COLOR)
     g.finish()
 
 
@@ -174,3 +260,7 @@ grass()
 translucent("M_ApexSkid", (0.006, 0.006, 0.007, 1), 0.75, 0.8)
 translucent("M_ApexRain", (0.75, 0.82, 0.9, 1), 0.1, 0.22)
 water()
+mirror()
+for slot in MATS:
+    if slot != "Paint":
+        car_slot(slot)

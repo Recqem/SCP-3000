@@ -18,6 +18,15 @@ static CarSpec Make(const char* id, const char* name, int price, DriveType d, do
 	return c;
 }
 
+// Машины с моделями из SourceArt/blender: колея и шины по заводским данным, характер мотора свой.
+static CarSpec Detailed(CarSpec c, double track, double radius, double shift, double torqueRpm, double launchRpm, double hz)
+{
+	c.track = track; c.wheelRadius = radius; c.shiftTime = shift; c.torqueRpm = torqueRpm; c.launchRpm = launchRpm; c.springHz = hz;
+	c.efficiency = .84; // гидротрансформатор и полный привод
+	c.cylinders = 8; c.turbo = c.crossplane = true;
+	return c;
+}
+
 const std::vector<CarSpec>& Catalog()
 {
 	using D = DriveType;
@@ -33,6 +42,9 @@ const std::vector<CarSpec>& Catalog()
 		Make("p911", "Porsche 911 Carrera S", 115000, D::RWD, 1515, .39, 2.45, 4.52, 1.852, 1.30, 450, 530, 7500, {4.89, 3.17, 2.15, 1.56, 1.18, .94, .76}, 3.39, .60, .2, 1.10, 0),
 		Make("huracan", "Lamborghini Huracan EVO", 190000, D::AWD, 1580, .43, 2.62, 4.52, 1.933, 1.165, 640, 600, 8500, {3.13, 2.59, 1.96, 1.24, .98, .84}, 3.95, .70, .45, 1.13, .35),
 		Make("hyperion", "Hyperion X", 420000, D::AWD, 1380, .43, 2.68, 4.60, 2.0, 1.13, 1000, 950, 8800, {3.0, 2.1, 1.6, 1.28, 1.04, .86, .72}, 3.75, .66, .9, 1.2, .35),
+		Detailed(Make("m5f90", "BMW M5 Competition (F90)", 118000, D::AWD, 1895, .55, 2.982, 4.966, 1.903, 1.469, 625, 750, 7200, {5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64}, 3.154, .78, .18, 1.10, .38, 305), 1.61, .352, .08, 1800, 3000, 2.0),
+		Detailed(Make("rs6c8", "Audi RS 6 Avant (C8)", 121000, D::AWD, 2075, .55, 2.929, 4.995, 1.951, 1.46, 600, 800, 6800, {4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667}, 3.204, .84, .16, 1.08, .4, 305), 1.659, .365, .10, 2100, 2600, 1.9),
+		Detailed(Make("e63s", "Mercedes-AMG E 63 S (W213)", 116000, D::AWD, 1950, .55, 2.939, 4.988, 1.907, 1.46, 612, 850, 7000, {5.36, 3.25, 2.26, 1.64, 1.22, 1.0, .87, .72, .61}, 3.06, .76, .16, 1.08, .36, 300), 1.622, .345, .10, 2500, 3000, 1.95),
 	};
 	return cars;
 }
@@ -57,6 +69,12 @@ CarSpec ApplyTuning(const CarSpec& base, const Tuning& t)
 	c.downforceArea += 0.35 * lvl(t.aero);
 	c.dragArea *= 1.0 + 0.04 * lvl(t.aero);
 	c.finalDrive *= Clamp(t.finalDriveScale, 0.8, 1.2);
+	const double hz = std::sqrt(Clamp(t.springs, 0.7, 1.6)); // жёсткость -> частота
+	c.springHz *= hz;
+	c.damping *= Clamp(t.dampers, 0.6, 1.6);
+	c.cgHeight += Clamp(t.rideHeight, -0.04, 0.03);
+	c.antiRollFront *= Clamp(t.antiRollFront, 0.4, 1.8);
+	c.antiRollRear *= Clamp(t.antiRollRear, 0.4, 1.8);
 	return c;
 }
 

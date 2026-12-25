@@ -1,5 +1,7 @@
 ﻿// Тесты ядра ApexCore без движка. Твёрдое тело интегрируется здесь; в игре это делает Chaos.
+#include "CarRig.h"
 #include "CarState.h"
+#include "EngineSound.h"
 #include "GraphicsProfiles.h"
 #include "Racing.h"
 #include "Surface.h"
@@ -73,8 +75,8 @@ static void TestTire()
 
 static void TestLongitudinal()
 {
-	struct Ref { const char* id; double t100, vmax; };
-	const Ref refs[] = {{"m4", 3.9, 290}, {"rs7", 3.6, 305}, {"amggt", 3.7, 317}, {"gtr", 3.0, 315}, {"p911", 3.7, 308}, {"huracan", 2.9, 325}, {"supra", 4.3, 270}};
+	struct Ref { const char* id; double t100, vmax, t200 = 0, tol = .15; };
+	const Ref refs[] = {{"m4", 3.9, 290}, {"rs7", 3.6, 305}, {"amggt", 3.7, 317}, {"gtr", 3.0, 315}, {"p911", 3.7, 308}, {"huracan", 2.9, 325}, {"supra", 4.3, 270}, {"m5f90", 3.3, 305, 10.8, .06}, {"rs6c8", 3.6, 305, 12.0, .06}, {"e63s", 3.4, 300, 0, .06}};
 	std::printf("  %-10s %8s %8s %8s %8s %8s\n", "car", "0-100", "ref", "vmax", "ref", "100-0,m");
 	for (const auto& c : Catalog())
 	{
@@ -89,9 +91,16 @@ static void TestLongitudinal()
 		const Ref* ref = nullptr;
 		for (const auto& q : refs) if (c.id == q.id) ref = &q;
 		std::printf("  %-10s %8.2f %8.2f %8.0f %8.0f %8.1f\n", c.id.c_str(), t, ref ? ref->t100 : 0, v, ref ? ref->vmax : 0, b.pos.x);
+		if (ref && ref->t200 > 0)
+		{
+			Rig q(c); double s = 0;
+			for (; s < 60 && q.Speed() < 200 / 3.6; s += 1 / 120.0) q.Step(1 / 120.0, in);
+			std::printf("  %-10s 0-200 %.2f, завод %.1f\n", c.id.c_str(), s, ref->t200);
+			EXPECT(std::abs(s / ref->t200 - 1) < .08, "%s 0-200 %.2f", c.id.c_str(), s);
+		}
 		if (ref)
 		{
-			EXPECT(std::abs(t / ref->t100 - 1) < .15, "%s 0-100 %.2f", c.id.c_str(), t);
+			EXPECT(std::abs(t / ref->t100 - 1) < ref->tol, "%s 0-100 %.2f", c.id.c_str(), t);
 			EXPECT(std::abs(v / ref->vmax - 1) < .08, "%s vmax %.0f", c.id.c_str(), v);
 		}
 		EXPECT(b.pos.x > 28 && b.pos.x < 46, "%s brake %.1f", c.id.c_str(), b.pos.x);
@@ -570,6 +579,9 @@ static void TestProfile()
 	EXPECT(!BuyCar(p, "huracan") && !BuyCar(p, "vulpe") && !BuyCar(p, "нет"), "покупка");
 	EXPECT(BuyCar(p, "falcon") && p.money == 3000, "%d", p.money);
 	EXPECT(Upgrade(p, &Tuning::engine) && p.money == 1500 && !Upgrade(p, &Tuning::engine), "%d", p.money);
+	EXPECT(FitWheels(p, "") == false && FitWheels(p, "vulpe") == true && !FitWheels(p, "falcon"), "чужих дисков без модели нет");
+	EXPECT(!FitWheels(p, "m5f90") && (p.money = 3000) && FitWheels(p, "m5f90") && p.money == 500 && p.cars["vulpe"].wheels == "m5f90", "%d", p.money);
+	EXPECT(FitWheels(p, "") && p.money == 500 && p.cars["vulpe"].wheels.empty(), "заводские бесплатно");
 	EXPECT(RaceReward(1, 6, 4, 1) > RaceReward(2, 6, 4, 1) && RaceReward(1, 1, 4, 1) > 0, "награды");
 }
 
@@ -594,13 +606,111 @@ static void TestGraphics()
 	EXPECT(Validate(full, top) == full, "мощное железо не урезается");
 }
 
+static void TestRig()
+{
+	const double R = kPi / 180;
+	auto turn = [](const AxisAngle& q, const Vec3& v) { const double c = std::cos(q.angle), s = std::sin(q.angle); return v * c + Cross(q.axis, v) * s + q.axis * (Dot(q.axis, v) * (1 - c)); };
+	EXPECT(Rigs().size() >= 3, "%zu", Rigs().size());
+	for (const auto& r : Rigs())
+	{
+		const CarSpec* c = FindCar(r.id);
+		EXPECT(c, "%s нет в каталоге", r.id.c_str());
+		if (!c) continue;
+		EXPECT(std::abs(c->wheelbase - r.wheelbase) < 1e-6, "%s база %f %f", r.id.c_str(), c->wheelbase, r.wheelbase);
+		for (int i = 0; i < kCarParts; ++i)
+		{
+			const Vec3 p = r.pivot[i];
+			EXPECT(std::abs(p.x) < c->length / 2 && std::abs(p.y) < c->width / 2 && p.z > 0 && p.z < c->height, "%s %s", r.id.c_str(), PartName((CarPart)i));
+		}
+		// Открытая дверь уходит наружу, капот и крышка — вверх, педаль — вперёд.
+		EXPECT(turn(PartPose(r, CarPart::DoorFL, 1), {-1, 0, 0}).y < -.5 && turn(PartPose(r, CarPart::DoorFR, 1), {-1, 0, 0}).y > .5, "двери");
+		EXPECT(turn(PartPose(r, CarPart::Hood, 1), {1, 0, 0}).z > .5 && turn(PartPose(r, CarPart::Trunk, 1), {-1, 0, 0}).z > .5, "капот, багажник");
+		EXPECT(turn(PartPose(r, CarPart::Throttle, 1), {0, 0, -1}).x > .1, "педаль");
+		// Руль вправо: верх обода уходит к пассажиру (водитель слева).
+		EXPECT(turn(PartPose(r, CarPart::SteeringWheel, 90.0 / 450), {std::sin(r.columnTilt * R), 0, std::cos(r.columnTilt * R)}).y > .99, "руль");
+		EXPECT(r.eye.y < 0 && r.eye.x < r.pivot[(int)CarPart::SteeringWheel].x && r.eye.z > r.pivot[(int)CarPart::SteeringWheel].z && r.eye.z < c->height - .1, "глаза");
+	}
+}
+
+static void TestSuspension()
+{
+	const CarSpec& c = *FindCar("m5f90");
+	auto dive = [&](Tuning t)
+	{
+		Rig r(c, t);
+		DriverInput in; in.throttle = 1;
+		for (double s = 0; s < 6; s += 1 / 120.0) r.Step(1 / 120.0, in);
+		in.throttle = 0; in.brake = 1;
+		double most = 0;
+		for (double s = 0; s < 1; s += 1 / 120.0) { r.Step(1 / 120.0, in); most = std::max(most, -std::asin(r.X.z)); }
+		return most * 180 / kPi;
+	};
+	Tuning soft, hard; soft.springs = .7; hard.springs = 1.6;
+	const double a = dive(soft), b = dive({}), d = dive(hard);
+	std::printf("  клевок при торможении: мягкая %.2f, сток %.2f, жёсткая %.2f град\n", a, b, d);
+	EXPECT(a > b && b > d && d > 0, "%f %f %f", a, b, d);
+	Tuning low; low.rideHeight = -.03;
+	Rig r(c, low);
+	for (double s = 0; s < 3; s += 1 / 120.0) r.Step(1 / 120.0, {});
+	EXPECT(std::abs(r.pos.z - (c.cgHeight - .03)) < .004, "высота %f", r.pos.z);
+}
+
+static std::vector<float> Listen(const SoundSpec& s, SoundInput in, double seconds, bool cold = false)
+{
+	EngineSound e; e.Setup(s, 48000);
+	if (cold) e.ColdStart();
+	std::vector<float> v((size_t)(seconds * 48000));
+	for (size_t i = 0; i < v.size(); i += 480) e.Render(in, &v[i], 480);
+	return v;
+}
+static double Rms(const std::vector<float>& v, size_t from) { double s = 0; for (size_t i = from; i < v.size(); ++i) s += v[i] * v[i]; return std::sqrt(s / (v.size() - from)); }
+static double Tone(const std::vector<float>& v, size_t from, double hz)
+{
+	double a = 0, b = 0;
+	for (size_t i = from; i < v.size(); ++i) { a += v[i] * std::cos(2 * kPi * hz * i / 48000); b += v[i] * std::sin(2 * kPi * hz * i / 48000); }
+	return 2 * std::sqrt(a * a + b * b) / (v.size() - from);
+}
+
+static void TestSound()
+{
+	std::map<std::string, double> colour;
+	for (const auto& c : Catalog())
+	{
+		const SoundSpec s = SoundFor(c);
+		for (double thr : {0.0, 1.0}) for (double rpm : {c.idleRpm, c.redlineRpm})
+		{
+			const auto v = Listen(s, {rpm, thr, 40, .5, .5, .5, 0}, .4);
+			bool ok = true; for (float x : v) ok = ok && std::isfinite(x) && std::abs(x) <= .8f;
+			EXPECT(ok, "%s: перегруз", c.id.c_str());
+			EXPECT(Rms(v, 9600) > .01, "%s: тишина %f", c.id.c_str(), Rms(v, 9600));
+		}
+		// Основной тон — частота вспышек: обороты / 120 * цилиндры.
+		const double fire = 4000.0 / 120 * s.cylinders;
+		const auto v = Listen(s, {4000, 1, 0, 0, 0, 0, 0}, 1.2);
+		EXPECT(Tone(v, 9600, fire) > 6 * Tone(v, 9600, fire * 1.13), "%s тон %f", c.id.c_str(), Tone(v, 9600, fire));
+		double uneven = 0; // гармоники цикла между вспышками слышны, только когда цилиндры работают неровно
+		for (int k = 1; k < s.cylinders; ++k) uneven += std::pow(Tone(v, 9600, fire * k / s.cylinders), 2);
+		colour[c.id] = std::sqrt(uneven) / Tone(v, 9600, fire);
+	}
+	EXPECT(colour["m5f90"] != colour["rs6c8"] && colour["rs6c8"] != colour["e63s"], "машины звучат одинаково");
+	EXPECT(colour["e63s"] > 3 * colour["huracan"], "рокот перекрёстного вала %f %f", colour["e63s"], colour["huracan"]);
+	const SoundSpec s = SoundFor(*FindCar("e63s"));
+	const auto out = Listen(s, {5000, 1, 30, 0, 0, 0, 0}, 1), in = Listen(s, {5000, 1, 30, 0, 0, 0, 1}, 1);
+	auto rough = [](const std::vector<float>& v) { double d = 0, e = 0; for (size_t i = 9601; i < v.size(); ++i) { d += (v[i] - v[i - 1]) * (v[i] - v[i - 1]); e += v[i] * v[i]; } return d / e; };
+	EXPECT(rough(in) < rough(out) * .3, "салон глушит верх %f %f", rough(in), rough(out));
+	const auto cold = Listen(s, {s.idleRpm, 0, 0, 0, 0, 0, 0}, 4, true);
+	EXPECT(Tone(cold, 160000, s.idleRpm / 120 * 8) > .5 * Tone(Listen(s, {s.idleRpm, 0, 0, 0, 0, 0, 0}, 4), 160000, s.idleRpm / 120 * 8), "после запуска обычный холостой");
+	SoundSpec ev; ev.electric = true;
+	EXPECT(Rms(Listen(ev, {0, 0, 0, 0, 0, 0, 0}, .5), 9600) < .002 && Rms(Listen(ev, {0, 1, 25, 0, 0, 0, 0}, .5), 9600) > .01, "электромобиль");
+}
+
 int main(int argc, char** argv)
 {
 	const std::pair<const char*, void (*)()> tests[] = {
 		{"tire", TestTire}, {"longitudinal", TestLongitudinal}, {"framerate", TestFrameRateIndependence}, {"standstill", TestStandstillAndSlope},
 		{"cornering", TestCornering}, {"steer_ffb", TestSteerSignAndFfb}, {"manual_clutch", TestManualClutch}, {"reverse", TestReverse}, {"handbrake", TestHandbrakeDrift},
 		{"tuning", TestTuning}, {"roads", TestRoads}, {"racing_line", TestRacingLine}, {"ai", TestAI}, {"pack", TestPack}, {"race", TestRace}, {"drag", TestDrag}, {"drift", TestDrift},
-		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"lake", TestLake}, {"grass", TestGrass}, {"skid", TestSkid}, {"rain", TestRain}, {"profile", TestProfile}, {"graphics", TestGraphics}};
+		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"lake", TestLake}, {"grass", TestGrass}, {"skid", TestSkid}, {"rain", TestRain}, {"profile", TestProfile}, {"graphics", TestGraphics}, {"rig", TestRig}, {"suspension", TestSuspension}, {"sound", TestSound}};
 	for (const auto& [name, fn] : tests)
 	{
 		if (argc > 1 && std::string(argv[1]) != name) continue;

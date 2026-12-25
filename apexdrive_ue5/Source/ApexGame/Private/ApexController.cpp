@@ -100,6 +100,7 @@ void AApexController::Drive(AApexGameMode* Game, float DeltaTime)
 	AApexCar* Car = Game->Player;
 	if (Pressed(EApexAction::Reset)) { Game->ResetPlayer(); }
 	if (Pressed(EApexAction::Headlights)) { Car->ToggleHeadlights(); }
+	if (Pressed(EApexAction::Doors)) { Car->ToggleDoors(); }
 	Car->bLookBack = Value(EApexAction::LookBack) > 0.5f;
 	float MouseX = 0, MouseY = 0;
 	GetInputMouseDelta(MouseX, MouseY);

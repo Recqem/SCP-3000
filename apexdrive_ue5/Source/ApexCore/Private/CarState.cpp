@@ -1,4 +1,5 @@
 ﻿#include "CarState.h"
+#include "CarRig.h"
 #include <numeric>
 
 namespace apex
@@ -147,6 +148,19 @@ bool Upgrade(Profile& p, int Tuning::*part)
 	if (level >= 3 || p.money < cost) return false;
 	p.money -= cost;
 	++level;
+	return true;
+}
+
+bool FitWheels(Profile& p, const std::string& set)
+{
+	auto it = p.cars.find(p.current);
+	if (it == p.cars.end() || it->second.wheels == set) return false;
+	if (!set.empty() && set != p.current)
+	{
+		if (!FindRig(set) || p.money < kWheelPrice) return false;
+		p.money -= kWheelPrice;
+	}
+	it->second.wheels = set == p.current ? std::string() : set;
 	return true;
 }
 

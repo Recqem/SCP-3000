@@ -1,5 +1,6 @@
 ﻿#include "ApexSettings.h"
 #include "ApexCommon.h"
+#include "CarRig.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
@@ -204,7 +205,8 @@ void UApexSettings::ResetKeys()
 		EKeys::L, EKeys::Gamepad_DPad_Up,
 		EKeys::P, EKeys::Gamepad_DPad_Right,
 		EKeys::T, EKeys::Gamepad_DPad_Left,
-		EKeys::Escape, EKeys::Gamepad_Special_Right };
+		EKeys::Escape, EKeys::Gamepad_Special_Right,
+		EKeys::O, EKeys::Gamepad_DPad_Down };
 	check(Keys.Num() == int32(EApexAction::Count) * 2);
 }
 
@@ -223,7 +225,7 @@ bool UApexSettings::Rebind(EApexAction Action, const FKey& Key)
 FString UApexSettings::ActionName(EApexAction Action)
 {
 	static const TCHAR* Names[] = {TEXT("Газ"), TEXT("Тормоз / назад"), TEXT("Руль влево"), TEXT("Руль вправо"), TEXT("Ручник"), TEXT("Сцепление"),
-		TEXT("Передача вверх"), TEXT("Передача вниз"), TEXT("Камера"), TEXT("Взгляд назад"), TEXT("Вернуть на дорогу"), TEXT("Фары"), TEXT("Фоторежим"), TEXT("Повтор"), TEXT("Пауза")};
+		TEXT("Передача вверх"), TEXT("Передача вниз"), TEXT("Камера"), TEXT("Взгляд назад"), TEXT("Вернуть на дорогу"), TEXT("Фары"), TEXT("Фоторежим"), TEXT("Повтор"), TEXT("Пауза"), TEXT("Двери, капот, багажник")};
 	static_assert(UE_ARRAY_COUNT(Names) == int32(EApexAction::Count));
 	return Names[int32(Action)];
 }
@@ -242,11 +244,12 @@ void UApexSettings::Save() const
 		FApexSavedCar& Out = Data->Cars.AddDefaulted_GetRef();
 		Out.Id = UTF8_TO_TCHAR(Pair.first.c_str());
 		Out.Parts = {T.engine, T.tires, T.brakes, T.weight, T.gearbox, T.aero};
-		Out.Setup = {T.finalDriveScale, T.brakeBias, T.camberGrip};
+		Out.Setup = {T.finalDriveScale, T.brakeBias, T.camberGrip, T.springs, T.dampers, T.rideHeight, T.antiRollFront, T.antiRollRear};
 		Out.Paint = FLinearColor(Car.color[0], Car.color[1], Car.color[2]);
 		Out.Metallic = Car.metallic;
 		Out.Roughness = Car.roughness;
 		Out.Livery = Car.livery;
+		Out.Wheels = UTF8_TO_TCHAR(Car.wheels.c_str());
 	}
 	const apex::GraphicsSettings& G = Graphics;
 	Data->Graphics = {G.textures, G.shadows, G.reflections, G.foliage, G.viewDistance, G.effects, G.globalIllumination, G.rayTracing,
@@ -272,15 +275,21 @@ bool UApexSettings::Load()
 		const std::string Id = TCHAR_TO_UTF8(*Saved.Id);
 		if (!apex::FindCar(Id)) { continue; } // машину убрали из каталога
 		apex::OwnedCar Car;
-		if (Saved.Parts.Num() == 6 && Saved.Setup.Num() == 3)
+		if (Saved.Parts.Num() == 6 && Saved.Setup.Num() >= 3)
 		{
 			apex::Tuning& T = Car.tuning;
 			T.engine = Saved.Parts[0]; T.tires = Saved.Parts[1]; T.brakes = Saved.Parts[2];
 			T.weight = Saved.Parts[3]; T.gearbox = Saved.Parts[4]; T.aero = Saved.Parts[5];
 			T.finalDriveScale = Saved.Setup[0]; T.brakeBias = Saved.Setup[1]; T.camberGrip = Saved.Setup[2];
+			if (Saved.Setup.Num() == 8) // в старых сохранениях подвески нет
+			{
+				T.springs = Saved.Setup[3]; T.dampers = Saved.Setup[4]; T.rideHeight = Saved.Setup[5]; T.antiRollFront = Saved.Setup[6]; T.antiRollRear = Saved.Setup[7];
+			}
 		}
 		Car.color[0] = Saved.Paint.R; Car.color[1] = Saved.Paint.G; Car.color[2] = Saved.Paint.B;
 		Car.metallic = Saved.Metallic; Car.roughness = Saved.Roughness; Car.livery = Saved.Livery;
+		const std::string Set = TCHAR_TO_UTF8(*Saved.Wheels);
+		if (apex::FindRig(Set)) { Car.wheels = Set; }
 		Loaded.cars[Id] = Car;
 	}
 	const std::string Current = TCHAR_TO_UTF8(*Data->Current);
@@ -298,7 +307,7 @@ bool UApexSettings::Load()
 		LastProfile = apex::Quality(FMath::Clamp(S[15], 0, int32(apex::Quality::Count) - 1));
 		Graphics = G;
 	}
-	if (Data->Keys.Num() == Keys.Num()) { Keys = Data->Keys; }
+	for (int32 i = 0; i < FMath::Min(Data->Keys.Num(), Keys.Num()); ++i) { Keys[i] = Data->Keys[i]; } // новые действия дописываются в конец
 	if (Data->Assists.Num() == 5)
 	{
 		Assists.automatic = Data->Assists[0];

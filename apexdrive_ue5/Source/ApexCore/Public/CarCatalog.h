@@ -27,6 +27,13 @@ struct CarSpec
 	double brakeTorque = 7000;     // суммарный, Н·м
 	double maxSteer = 0.6;         // рад
 	double limiterKmh = 0;         // электронный ограничитель, 0 — нет
+	double torqueRpm = 0;          // обороты выхода на полный момент, 0 — треть отсечки
+	double launchRpm = 0;          // обороты старта, 0 — 45% отсечки
+	double efficiency = 0.90;      // КПД трансмиссии
+	int cylinders = 0;             // 0 — определить по мощности
+	bool turbo = false, crossplane = false, electric = false;
+	// Подвеска.
+	double springHz = 1.9, damping = 0.7, antiRollFront = 0.5, antiRollRear = 0.5;
 };
 
 struct Tuning
@@ -35,6 +42,10 @@ struct Tuning
 	double finalDriveScale = 1.0;  // 0.8..1.2
 	double brakeBias = 0.62;       // доля тормозов спереди
 	double camberGrip = 0.0;       // -0.03..0.03, смещение баланса на переднюю ось
+	double springs = 1.0;          // 0.7..1.6
+	double dampers = 1.0;          // 0.6..1.6
+	double rideHeight = 0.0;       // -0.04..0.03 м
+	double antiRollFront = 1.0, antiRollRear = 1.0; // 0.4..1.8
 	bool operator==(const Tuning&) const = default;
 };
 

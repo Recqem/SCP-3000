@@ -1,4 +1,5 @@
 ﻿#include "ApexCar.h"
+#include "ApexCarModel.h"
 #include "ApexCommon.h"
 #include "ApexSurface.h"
 #include "ApexWorld.h"
@@ -10,42 +11,39 @@
 #include "Engine/World.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Misc/PackageName.h"
+#include "Misc/ScopeLock.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 bool UApexEngineAudio::Init(int32& SampleRate)
 {
 	NumChannels = 1;
-	Rate = float(SampleRate);
+	Rate = double(SampleRate);
+	FScopeLock Hold(&Lock);
+	Sound.Setup(Spec, Rate);
 	return true;
 }
 
-void UApexEngineAudio::SetEngine(float Rpm, float Throttle, int32 Cylinders)
+void UApexEngineAudio::Setup(const apex::CarSpec& Car)
 {
-	TargetRpm = Rpm;
-	TargetThrottle = Throttle;
-	CylinderCount = Cylinders;
+	if (CarId == Car.id) { return; } // правка настроек не глушит мотор
+	CarId = Car.id;
+	FScopeLock Hold(&Lock);
+	Spec = apex::SoundFor(Car);
+	Sound.Setup(Spec, Rate);
+	Sound.ColdStart();
+}
+
+void UApexEngineAudio::Listen(const apex::SoundInput& Input)
+{
+	FScopeLock Hold(&Lock);
+	Next = Input;
 }
 
 int32 UApexEngineAudio::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 {
-	const float Rpm = TargetRpm, Throttle = TargetThrottle;
-	const int32 Count = CylinderCount;
-	for (int32 i = 0; i < NumSamples; ++i)
-	{
-		SmoothRpm += (Rpm - SmoothRpm) * 0.0008f;
-		SmoothThrottle += (Throttle - SmoothThrottle) * 0.0006f;
-		Phase = FMath::Frac(Phase + SmoothRpm / 120.0 / Rate); // один цикл = 2 оборота
-		const float Cycle = float(Phase) * UE_TWO_PI;
-		const float Fire = Cycle * Count;
-		float V = 0.50f * FMath::Sin(Fire) + 0.28f * FMath::Sin(Fire * 0.5f + 0.6f) + 0.20f * FMath::Sin(Fire * 2.f + 1.1f) + 0.10f * FMath::Sin(Fire * 3.f) + 0.12f * FMath::Sin(Cycle * 2.f);
-		Seed = Seed * 1664525u + 1013904223u;
-		NoiseState += ((Seed >> 16) / 32768.f - 1.f - NoiseState) * 0.12f;
-		V += NoiseState * (0.15f + 0.45f * SmoothThrottle);
-		const float Drive = 1.2f + 2.2f * SmoothThrottle;
-		OutAudio[i] = FMath::Tanh(V * Drive) * (0.10f + 0.16f * SmoothThrottle);
-	}
+	FScopeLock Hold(&Lock); // игровой поток держит замок только на копирование структуры
+	Sound.Render(Next, OutAudio, NumSamples);
 	return NumSamples;
 }
 
@@ -68,9 +66,8 @@ AApexCar::AApexCar()
 	Body->SetupAttachment(Box);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	CustomBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CustomBody"));
-	CustomBody->SetupAttachment(Box);
-	CustomBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Model = CreateDefaultSubobject<UApexCarModel>(TEXT("Model"));
+	Model->SetupAttachment(Box);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	for (int32 i = 0; i < 4; ++i)
@@ -114,7 +111,7 @@ void AApexCar::Configure(const apex::CarSpec& Spec, const apex::OwnedCar& Setup,
 	Sim = apex::VehicleSim(Spec, Setup.tuning);
 	Sim.assists = Keep;
 	const apex::CarSpec& Car = Sim.car;
-	Cylinders = Car.powerW > 380e3 ? 8 : Car.powerW > 200e3 ? 6 : 4;
+	Audio->Setup(Car);
 
 	// Центр бокса = центр масс физической модели, поэтому силы ядра прикладываются без поправок.
 	const double HalfHeight = Car.cgHeight - 0.17;
@@ -123,25 +120,25 @@ void AApexCar::Configure(const apex::CarSpec& Spec, const apex::OwnedCar& Setup,
 
 	const double Mid = Car.wheelbase * (0.5 - Car.frontWeight);
 	Body->SetRelativeLocation(FVector(Mid * 100, 0, 0));
-	CustomBody->SetRelativeLocation(FVector(Mid * 100, 0, -Car.cgHeight * 100));
+	// Занижение опускает центр масс вместе с кузовом, колёса остаются на земле.
+	Model->SetRelativeLocation(FVector(Mid * 100, 0, -Spec.cgHeight * 100));
 	Pristine = apex::BuildBody(Car);
 	Mesh = Pristine;
 	if (!Paint) { Paint = ApexUE::MakeMaterial(this, TEXT("M_ApexPaint"), FLinearColor::Red); }
 	if (!Rubber) { Rubber = ApexUE::MakeMaterial(this, TEXT("M_ApexSurface"), FLinearColor(0.012f, 0.012f, 0.012f), 0.85f); }
 	UploadBody(true);
 
-	// Готовая модель (Nanite, до 8K текстур) заменяет заготовку, если лежит по соглашению из Content/README.md.
-	const FString Id = UTF8_TO_TCHAR(Car.id.c_str());
-	const FString Package = FString::Printf(TEXT("/Game/Cars/%s/SM_%s_Body"), *Id, *Id);
-	UStaticMesh* Imported = FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s.SM_%s_Body"), *Package, *Id)) : nullptr;
-	CustomBody->SetStaticMesh(Imported);
-	Body->SetVisibility(Imported == nullptr);
+	// Готовая модель заменяет заготовку, если лежит по соглашению из Content/README.md.
+	Model->Load(Car, Setup.wheels, Paint);
+	Body->SetVisibility(!Model->HasBody());
+	Paint->SetScalarParameterValue(TEXT("Imported"), Model->HasBody() ? 1.f : 0.f);
 
 	for (int32 i = 0; i < 4; ++i)
 	{
 		const double D = Car.wheelRadius * 2;
 		Wheels[i]->SetWorldScale3D(FVector(D, D, 0.27)); // цилиндр движка: 1x1x1 м
 		Wheels[i]->SetMaterial(0, Rubber);
+		Wheels[i]->SetVisibility(!Model->HasWheels());
 	}
 	for (int32 i = 0; i < 2; ++i)
 	{
@@ -150,8 +147,7 @@ void AApexCar::Configure(const apex::CarSpec& Spec, const apex::OwnedCar& Setup,
 	Damage.Repair();
 	Dirt = apex::DirtModel();
 	ApplyPaint(Setup);
-	CameraMode = 2;
-	NextCamera();
+	SetCamera(0);
 }
 
 void AApexCar::ApplyPaint(const apex::OwnedCar& Setup)
@@ -161,9 +157,6 @@ void AApexCar::ApplyPaint(const apex::OwnedCar& Setup)
 	Paint->SetScalarParameterValue(TEXT("Metallic"), Setup.metallic);
 	Paint->SetScalarParameterValue(TEXT("Roughness"), Setup.roughness);
 	Paint->SetScalarParameterValue(TEXT("Livery"), float(Setup.livery));
-	// У импортированной модели слот краски называется Paint, остальные слоты свои.
-	const int32 Slot = CustomBody->GetMaterialIndex(TEXT("Paint"));
-	if (Slot != INDEX_NONE) { CustomBody->SetMaterial(Slot, Paint); }
 }
 
 void AApexCar::UploadBody(bool bCreate)
@@ -310,7 +303,24 @@ void AApexCar::UpdateVisuals(float DeltaSeconds)
 		Paint->SetScalarParameterValue(TEXT("Wetness"), float(Dirt.wet));
 		Paint->SetScalarParameterValue(TEXT("Damage"), float(Damage.total));
 	}
-	if (Audio->IsPlaying()) { Audio->SetEngine(float(Sim.Rpm()), float(Input.throttle), Cylinders); }
+	Model->Pose(Sim, float(Input.throttle), float(Input.brake), DeltaSeconds);
+	Model->SetLook(Dirt, World ? float(World->Rain) : 0.f);
+	if (Audio->IsPlaying())
+	{
+		apex::SoundInput Heard;
+		Heard.rpm = Sim.Rpm();
+		Heard.throttle = Input.throttle;
+		Heard.speed = FMath::Abs(LocalVelocity.x);
+		for (const apex::WheelState& W : Sim.wheels)
+		{
+			if (W.grounded && Heard.speed > 2) { Heard.slip = FMath::Max(Heard.slip, FMath::Clamp(FMath::Max(FMath::Abs(W.slip) / 0.1, FMath::Abs(W.slipAngle) / 0.14) - 0.9, 0.0, 1.0)); }
+		}
+		Heard.rough = bOffroad ? 1 : 0;
+		Heard.wet = World ? World->Wetness : 0;
+		Heard.cabin = CameraMode == 3 ? 1 : 0;
+		Audio->Listen(Heard);
+	}
+	if (CameraMode == 3) { Model->DrawMirrors(); }
 	const float Speed = float(FMath::Abs(LocalVelocity.x));
 	if (CameraMode == 0)
 	{
@@ -320,22 +330,32 @@ void AApexCar::UpdateVisuals(float DeltaSeconds)
 	else { Arm->SetRelativeRotation(FRotator(0.f, bLookBack ? 180.f : LookYaw, 0.f)); }
 }
 
-void AApexCar::NextCamera()
+void AApexCar::NextCamera() { SetCamera((CameraMode + 1) % (Model->HasCockpit() ? 4 : 3)); }
+
+void AApexCar::SetCamera(int32 Mode)
 {
-	CameraMode = (CameraMode + 1) % 3; // погоня, капот, бампер
-	const bool bChase = CameraMode == 0;
+	CameraMode = Mode; // погоня, капот, бампер, место водителя
+	const bool bChase = CameraMode == 0, bCockpit = CameraMode == 3;
 	Arm->bDoCollisionTest = bChase;
 	Arm->bEnableCameraRotationLag = bChase;
 	Arm->bInheritPitch = !bChase;
+	Arm->bInheritRoll = bCockpit;
 	Arm->TargetArmLength = bChase ? 560.f : 0.f;
 	const double Front = Sim.car.length * 50;
-	Arm->SetRelativeLocation(bChase ? FVector(0, 0, 90) : CameraMode == 1 ? FVector(Front * 0.35, 0, 62) : FVector(Front + 12, 0, 8));
-	Camera->SetFieldOfView(bChase ? 78.f : 88.f);
+	Arm->SetRelativeLocation(bCockpit ? Model->GetRelativeLocation() + Model->Eye() : bChase ? FVector(0, 0, 90) : CameraMode == 1 ? FVector(Front * 0.35, 0, 62) : FVector(Front + 12, 0, 8));
+	Camera->SetFieldOfView(bChase || bCockpit ? 78.f : 88.f);
 }
 
 void AApexCar::ToggleHeadlights()
 {
-	for (USpotLightComponent* Lamp : Lamps) { Lamp->SetVisibility(!Lamp->IsVisible()); }
+	const bool bOn = !Lamps[0]->IsVisible();
+	for (USpotLightComponent* Lamp : Lamps) { Lamp->SetVisibility(bOn); }
+	Model->SetHeadlights(bOn);
+}
+
+void AApexCar::ToggleDoors()
+{
+	if (FMath::Abs(LocalVelocity.x) < 1) { Model->ToggleDoors(); }
 }
 
 void AApexCar::SetPlayerDriven(bool bPlayer)

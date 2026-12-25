@@ -7,7 +7,7 @@
 class AApexController;
 class AApexGameMode;
 
-enum class EApexPage : uint8 { None, Main, Race, Garage, Tuning, Paint, Graphics, Controls, Keys, Pause };
+enum class EApexPage : uint8 { None, Main, Race, Garage, Tuning, Suspension, Paint, Graphics, Controls, Keys, Pause };
 
 // Приборы и все меню рисуются кодом: ассеты UMG не нужны.
 UCLASS()

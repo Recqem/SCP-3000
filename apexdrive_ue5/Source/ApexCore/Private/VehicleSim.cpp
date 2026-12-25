@@ -10,11 +10,7 @@ constexpr double kPeakAngleR = 0.115;   // зад жёстче: лёгкая н�
 constexpr double kLongGrip = 1.18;      // продольное сцепление выше бокового
 constexpr double kWheelInertia = 1.3;
 constexpr double kEngineInertia = 0.18;
-constexpr double kEfficiency = 0.90;
 constexpr double kMaxSubstep = 0.001;
-constexpr double kSuspFrequency = 1.9;  // Гц
-constexpr double kDampingRatio = 0.7;
-constexpr double kAntiRoll = 0.5;       // доля жёсткости пружины
 }
 
 double TireCurve(double rho)
@@ -44,7 +40,7 @@ Vec3 VehicleSim::WheelMount(int i) const
 	const bool front = i < 2;
 	const double x = front ? car.wheelbase * (1 - car.frontWeight) : -car.wheelbase * car.frontWeight;
 	// Крепление подобрано так, что в покое ЦМ стоит на cgHeight.
-	const double sag = kGravity / std::pow(2 * kPi * kSuspFrequency, 2);
+	const double sag = kGravity / std::pow(2 * kPi * car.springHz, 2);
 	return {x, (i % 2 ? 0.5 : -0.5) * car.track, -car.cgHeight + RayLength() - sag};
 }
 
@@ -54,7 +50,7 @@ double VehicleSim::MaxTorqueAt(double rpm) const
 {
 	if (rpm <= 0 || rpm >= car.redlineRpm * 1.02) return 0;
 	const double omega = rpm * 2 * kPi / 60;
-	const double ramp = Lerp(0.5, 1.0, SmoothStep(car.idleRpm * 0.6, car.redlineRpm * 0.32, rpm));
+	const double ramp = Lerp(0.5, 1.0, SmoothStep(car.idleRpm * 0.6, car.torqueRpm > 0 ? car.torqueRpm : car.redlineRpm * 0.32, rpm));
 	return std::min(car.torqueNm * ramp, car.powerW / omega);
 }
 
@@ -125,7 +121,7 @@ SimOutput VehicleSim::Step(double dt, const DriverInput& raw, const BodyState& b
 	auto apply = [&](const Vec3& f, const Vec3& at) { out.force += f; out.torque += Cross(at, f); };
 
 	// Подвеска.
-	const double w0 = 2 * kPi * kSuspFrequency;
+	const double w0 = 2 * kPi * car.springHz;
 	struct Tire { double vx = 0, vy = 0, mu = 0, massShare = 0; Vec3 fwd, side, at; };
 	std::array<Tire, 4> t;
 	std::array<double, 4> quarter{};
@@ -144,8 +140,8 @@ SimOutput VehicleSim::Step(double dt, const DriverInput& raw, const BodyState& b
 		const Vec3 mount = WheelMount(i);
 		const Vec3 at{mount.x, mount.y, mount.z - contacts[i].distance};
 		const Vec3 v = body.velocity + Cross(body.angularVelocity, at);
-		const double k = quarter[i] * w0 * w0, c = 2 * kDampingRatio * quarter[i] * w0;
-		double f = k * w.compression - c * Dot(v, n) + kAntiRoll * k * (w.compression - wheels[i ^ 1].compression);
+		const double k = quarter[i] * w0 * w0, c = 2 * car.damping * quarter[i] * w0;
+		double f = k * w.compression - c * Dot(v, n) + (i < 2 ? car.antiRollFront : car.antiRollRear) * k * (w.compression - wheels[i ^ 1].compression);
 		if (contacts[i].distance < car.wheelRadius) f += 6 * k * (car.wheelRadius - contacts[i].distance); // отбойник
 		w.load = Clamp(f, 0, quarter[i] * kGravity * 6);
 		apply(n * w.load, at);
@@ -216,7 +212,7 @@ SimOutput VehicleSim::Step(double dt, const DriverInput& raw, const BodyState& b
 		else if (assists.autoClutch)
 		{
 			// Старт: сцепление держит обороты двигателя около зоны максимального момента.
-			const double launch = Lerp(idleOmega * 1.05, car.redlineRpm * 0.45 * 2 * kPi / 60, in.throttle);
+			const double launch = Lerp(idleOmega * 1.05, (car.launchRpm > 0 ? car.launchRpm : car.redlineRpm * 0.45) * 2 * kPi / 60, in.throttle);
 			if (std::abs(gearboxOmega) < launch) engage *= Clamp((engineOmega - idleOmega * 0.9) / std::max(1.0, launch - idleOmega * 0.9), 0, 1);
 			if (in.throttle < 0.02 && std::abs(gearboxOmega) < idleOmega) engage = 0;
 			if (in.handbrake > 0.5) engage *= 0.2;
@@ -237,7 +233,7 @@ SimOutput VehicleSim::Step(double dt, const DriverInput& raw, const BodyState& b
 			auto& w = wheels[i];
 			const auto& c = contacts[i];
 			const int other = i ^ 1;
-			double drive = clutchT * ratio * share[i] * kEfficiency;
+			double drive = clutchT * ratio * share[i] * car.efficiency;
 			if (share[i] > 0) // блокировка дифференциала
 				drive += Clamp((wheels[other].omega - w.omega) * kWheelInertia / h * 0.2, -350, 350);
 
