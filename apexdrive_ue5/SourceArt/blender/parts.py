@@ -191,6 +191,13 @@ def dashboard(B, c, style):
         p[:, 1] += hood * (p[:, 1] > -.12)
         secs.append(np.column_stack([x0 + p[:, 0] + curve_, np.full(len(p), y), z0 + p[:, 1]]))
     m = loft(secs, angle=35)
+    if c["engine"].get("fit"):    # панель не выше кузова у основания стоек
+        from scipy.spatial import cKDTree
+        dx, dz = c["cabin"].get("shift", (0, 0))
+        s = B.shell
+        up = s.n[:, 2] > .1
+        _, i = cKDTree(s.v[up][:, :2]).query(m.v[:, :2] + [dx, 0])
+        m.v[:, 2] = np.minimum(m.v[:, 2], s.z[up][i] - dz - .030)
     zc = m.z - z0
     trim = np.maximum.reduce([zc - style["trim"][1], style["trim"][0] - zc, m.x - x0 - .06 - .05])
     n.add(style["trim_mat"], m.cut(trim))
@@ -283,20 +290,38 @@ def pedals(B, c, y=.37):
     B.node("Body").add("Metal", box((x + .02, y + .19, z + .07), (.010, .075, .24), .004, rot("y", 35)))
 
 
+def shifted(B, fn, by):
+    """Собрать детали в обычных координатах и сдвинуть всё новое (вместе с осями узлов) на вектор."""
+    old = {n: {m: len(q) for m, q in node.parts.items()} for n, node in B.nodes.items()}
+    fn()
+    for name, node in B.nodes.items():
+        if name not in old:
+            node.pivot = node.pivot + np.array(by, float)
+        for mat, q in node.parts.items():
+            k = old.get(name, {}).get(mat, 0)
+            q[k:] = [place(m, by) for m in q[k:]]
+
+
 def interior(B, c):
+    dx, dz = c["cabin"].get("shift", (0, 0))
+    shifted(B, lambda: cabin(B, c), (dx, 0, dz))
+
+
+def cabin(B, c):
     k, st = c["cabin"], c["style"]
     n, w, wb = B.node("Body"), k["half_width"], c["wheelbase"] / 2
     x0, z0 = k["dash"]
     floor, x_rear = k.get("floor", .235), k["rear_seat"][0]
     # Пол, моторный щит, тоннель, пороги.
     n.add("Carpet", box(((x0 + .32 + x_rear - .15) / 2, 0, floor - .02), (x0 + .32 - x_rear + .15, w * 2, .04), .01))
-    n.add("Carpet", box((x0 + .40, 0, .50), (.04, w * 2, .58), .01, rot("y", 14)))
+    n.add("Carpet", box((x0 + .40, 0, (floor + .77) / 2), (.04, w * 2, .81 - floor), .01, rot("y", 14)))
     n.add("Carpet", box((-.25, 0, floor + .08), (1.75, .28, .20), .05))
     for s in (1, -1):
         n.add("Plastic", box((-.12, s * (w - .01), floor + .05), (1.80, .10, .16), .03))
         n.add("Carbon" if st.get("carbon_sill") else "Metal", box((.28, s * (w + .012), floor + .133), (.75, .045, .004), .001, k=1))
-        n.add("Plastic", box((-.262, s * (w - .035), .66), (.13, .045, .74), .02, rot("x", s * 3)))    # средняя стойка
-        n.add("Belt", tube([(-.262, s * (w - .062), 1.16), (-.255, s * (w - .058), .40)], .0025, 8), box((-.262, s * (w - .066), .78), (.048, .002, .74), .0008, k=1))
+        xp = k.get("post", -.262)
+        n.add("Plastic", box((xp, s * (w - .035), .66), (.13, .045, .74), .02, rot("x", s * 3)))    # средняя стойка
+        n.add("Belt", tube([(xp, s * (w - .062), 1.16), (xp + .007, s * (w - .058), .40)], .0025, 8), box((xp, s * (w - .066), .78), (.048, .002, .74), .0008, k=1))
     # Консоль.
     top = k.get("console", .60)
     prof = [(-.62, top - .02), (-.60, top + .035), (-.22, top + .035), (-.18, top - .035), (.20, top - .015), (x0 - .02, top + .10), (x0 + .12, top + .10), (x0 + .12, floor), (-.62, floor)]
@@ -313,23 +338,28 @@ def interior(B, c):
     fs, rs = k["front_seat"], k["rear_seat"]
     for y in (.37, -.37):
         seat(B, fs[0], y, fs[1], st, .53, .66, 21, True)
-        n.add("Dark", box((fs[0] + .16, y, fs[1] - .11), (.44, .40, .08), .02))
-        seat(B, rs[0], y, rs[1], st, .56, .60, 26, True, bolster=.45)
-    seat(B, rs[0], 0, rs[1] + .015, st, .24, .56, 26, False, bolster=.1)
-    # Обивка дверей.
+        n.add("Dark", box((fs[0] + .16, y, max(fs[1] - .11, floor + .03)), (.44, .40, .08), .02))
+        if not k.get("two_seat"):
+            seat(B, rs[0], y, rs[1], st, .56, k.get("rear_back", .60), 26, k.get("rear_heads", True), bolster=.45)
+    if not k.get("two_seat"):
+        seat(B, rs[0], 0, rs[1] + .015, st, .24, k.get("rear_back", .60) - .04, 26, False, bolster=.1)
+    # Обивка дверей, не ниже кромки двери.
+    lo = max(.30, c.get("door_z", .0) + .06 - k.get("shift", (0, 0))[1])
     for tag, s in (("L", 1), ("R", -1)):
-        for name, xa, xb in (("Door_F", -.235, .70), ("Door_R", -.98, -.30)):
+        for name, (xa, xb) in k.get("cards", dict(Door_F=(-.235, .70), Door_R=(-.98, -.30))).items():
+            if name + tag not in B.nodes:
+                continue
             card = lambda y0, z1, z2, dx=.0: loft([[(xa + dx, s * yy, z) for yy, z in q] for q in [[(y0, z1), (y0 - .02, (z1 + z2) / 2), (y0 - .008, z2), (y0 + .03, z2), (y0 + .03, z1)]]] + [[(xb - dx, s * yy, z) for yy, z in [(y0, z1), (y0 - .02, (z1 + z2) / 2), (y0 - .008, z2), (y0 + .03, z2), (y0 + .03, z1)]]], angle=30)
             d = B.node(name + tag)
             yd = w + .008
             d.add("Leather", card(yd, .62, .945))
-            d.add(st["accent"], card(yd + .004, .42, .66))
-            d.add("Plastic", card(yd + .008, .30, .44))
+            d.add(st["accent"], card(yd + .004, max(.42, lo + .03), .66))
+            d.add("Plastic", card(yd + .008, lo, max(.44, lo + .05)))
             d.add(st["trim_mat"], box(((xa + xb) / 2, s * (yd - .022), .800), ((xb - xa) * .82, .008, .030), .003))
             d.add("Ambient", box(((xa + xb) / 2, s * (yd - .021), .782), ((xb - xa) * .82, .004, .004), .001, k=1))
             d.add("Leather", box(((xa + xb) / 2 - .02, s * (yd - .045), .660), ((xb - xa) * .60, .065, .045), .020))
             d.add("Chrome", box((xb - .20, s * (yd - .030), .835), (.11, .012, .022), .005))
-            d.add("Dark", place(lathe([(.0005, .002), (.075, 0), (.080, -.006)], 36), (xb - .13, s * (yd - .010), .46), None if s < 0 else rot("z", 180)))
+            d.add("Dark", place(lathe([(.0005, .002), (.075, 0), (.080, -.006)], 36), (xb - .13, s * (yd - .010), max(.46, lo + .11)), None if s < 0 else rot("z", 180)))
             for q in range(2 if name == "Door_R" else 4):
                 d.add("Metal", box((xb - .30 - .035 * q, s * (yd - .058), .688), (.022, .014, .008), .002, k=1))
     # Полка, козырьки, зеркало заднего вида, плафон.
@@ -363,14 +393,64 @@ def selector(B, st, at):
 def liner(B, c, hole):
     """Обивка крыши и стоек: та же поверхность кузова, сдвинутая внутрь."""
     xa, xb = c["cabin"]["liner"]
-    m = B.shell.cut(np.maximum.reduce([.99 - B.shell.z, xa - B.shell.x, B.shell.x - xb, .03 - B.shell.hd]))
+    m = B.shell.cut(np.maximum.reduce([c["cabin"].get("liner_z", .99) - B.shell.z, xa - B.shell.x, B.shell.x - xb, .03 - B.shell.hd]))
     for f in hole:
         m = m.cut(-(f(m) + .006))
     B.node("Body").add("Fabric", Mesh(m.v - m.n * .028, -m.n, m.t[:, ::-1]))
 
 
 # ---------- мотор и подкапотное пространство ----------
+BLOCKS = dict(v6=(2, 3), v8=(2, 4), v10=(2, 5), i4=(1, 4), i5=(1, 5), i6=(1, 6))
+
+
 def engine_bay(B, c):
+    e = c["engine"]
+    if e.get("mid"):
+        return mid_bay(B, c)
+    lift = e.get("lift", 0)
+    if e.get("fit"):        # проверить на пустой сборке, не упирается ли мотор в капот, и опустить
+        lift -= max(0, .022 + over_shell(B, lambda T: front_bay(T, c)) + lift)
+    shifted(B, lambda: front_bay(B, c), (0, 0, lift))
+
+
+def over_shell(B, fn):
+    """На сколько детали выше поверхности кузова над ними."""
+    from scipy.spatial import cKDTree
+    s = B.shell
+    up = s.n[:, 2] > .2
+    T = Builder(s)
+    fn(T)
+    v = np.vstack([m.v for node in T.nodes.values() for q in node.parts.values() for m in q])
+    v = v[v[:, 2] > .55]
+    _, i = cKDTree(s.v[up][:, :2]).query(v[:, :2])
+    return float((v[:, 2] - s.z[up][i]).max())
+
+
+def tub(B, x, z, size, mat="Carpet"):
+    """Открытый сверху короб: передний багажник."""
+    n, (l, w, h) = B.node("Body"), size
+    n.add(mat, box((x, 0, z), (l, w, .02), .006))
+    for s in (1, -1):
+        n.add(mat, box((x, s * w / 2, z + h / 2), (l, .02, h), .006), box((x + s * l / 2, 0, z + h / 2), (.02, w, h), .006))
+
+
+def mid_bay(B, c):
+    """Мотор за сиденьями: перегородка, ванна отсека, блок, рама; спереди багажник."""
+    e, n = c["engine"], B.node("Body")
+    x, zt = e["x"], e["top"]
+    n.add("Dark", box((x, 0, .30), (1.00, 1.10, .03), .01), box((x + .46, 0, .56), (.03, 1.20, .50), .01))
+    for s in (1, -1):
+        n.add("Dark", box((x, s * .60, .50), (1.10, .03, .40), .01))
+        n.add("Metal", tube([(x + .45, s * .50, zt + .02), (x - .05, s * .42, zt - .02), (x - .55, s * .20, zt - .04)], .018, 14))
+        n.add("Plastic", box((x + .10, s * .45, zt - .10), (.40, .18, .14), .04))
+    shifted(B, lambda: block(B, e, n, 0, .84), (x, 0, zt - .84))
+    front = c["wheelbase"] / 2
+    tub(B, front + .02, .38, (.62, .86, c.get("frunk", .28)))
+    for s in (1, -1):
+        n.add("Dark", box((front + .02, s * .56, .56), (.80, .06, .16), .02))
+
+
+def front_bay(B, c):
     e, n = c["engine"], B.node("Body")
     x, w = e["x"], .60
     zt = e["top"]
@@ -388,32 +468,76 @@ def engine_bay(B, c):
         n.add("Plastic", place(lathe([(.17, .02), (.19, .02), (.19, -.02), (.17, -.02)], 40, "x", True), (xr - .05, y, .50)))
         for q in range(7):
             n.add("Plastic", place(place(box((0, 0, .095), (.006, .045, .15), .002, rot("z", 28), 1), rot=rot("x", 360 * q / 7)), (xr - .05, y, .50)))
-    # Блок V8, головки, турбины в развале, впуск и выпуск.
-    n.add("Engine", box((x, 0, .47), (.56, .34, .24), .03))
-    for s in (1, -1):
-        R = rot("x", s * -45)
-        n.add("Engine", box((x, s * .17, .58), (.54, .19, .20), .02, R))
-        n.add(e["head_mat"], box((x, s * .235, .655), (.55, .17, .06), .022, R))
-        for q in range(4):
-            xx = x - .20 + .133 * q
-            n.add("Dark", place(place(lathe([(.0005, .03), (.020, .028), (.022, 0)], 16, "z"), rot=R), (xx, s * .265, .690)))
-            n.add("Metal", tube(bezier([(xx, s * .28, .56), (xx + .01, s * .37, .53), (xx - .03, s * .39, .45)], 10), .020, 12))
-        n.add("Metal", place(lathe([(.03, -.05), (.075, -.045), (.085, -.01), (.075, .03), (.04, .045), (.03, .05)], 32, "x"), (x - .06 + .2 * (s > 0), s * .06, .72)))
-        n.add(e["pipe_mat"], tube(bezier([(xr - .12, s * .47, .66), (xr - .26, s * .44, zt - .02), (x + .20, s * .33, zt - .01), (x + .05, s * .15, zt - .04)], 24), .036, 18))
-        n.add("Plastic", box((xr - .16, s * .42, zt - .04), (.24, .24, .13), .035))
-        n.add("Belt", tube(bezier([(xr - .02, s * .30, .74), (x + .3, s * .26, .72), (x + .24, s * .18, .62)], 16), .018, 12))
-    # Крышка мотора: форма и цвет свои у каждой машины.
-    cov = e["cover"]
-    outline = np.array(cov["outline"])
-    n.add(cov["mat"], place(extrude(outline, 0, .035, .012, "xy"), (x, 0, zt - .035)))
-    for y in cov.get("ribs", []):
-        n.add(cov.get("rib_mat", cov["mat"]), box((x, y, zt + .002), (cov.get("rib_len", .42), .018, .012), .005))
-    for (px, py, sx, sy, mat) in cov.get("plates", []):
-        n.add(mat, box((x + px, py, zt + .003), (sx, sy, .010), .004))
+    block(B, e, n, x, zt, xr)
+    if e.get("layout") == "ev":
+        return
     # Навесное: аккумулятор, бачки, ремень, щит.
     n.add("Dark", box((x - .40, -.42, .72), (.20, .26, .17), .015), box((x - .41, .42, .74), (.17, .20, .12), .03))
     n.add("Orange", place(lathe([(.0005, .02), (.024, .018), (.026, 0)], 24, "z"), (x - .36, -.36, .815)))
     n.add("Metal", place(lathe([(.0005, .015), (.030, .013), (.032, 0)], 24, "z"), (x + .22, -.20, .73)))
+
+
+def cover(n, cov, x, zt, R=None):
+    """Крышка мотора: форма и цвет свои у каждой машины."""
+    put = lambda m: place(m, (x, 0, 0), R)
+    n.add(cov["mat"], put(place(extrude(np.array(cov["outline"]), 0, .035, .012, "xy"), (0, 0, zt - .035))))
+    for y in cov.get("ribs", []):
+        n.add(cov.get("rib_mat", cov["mat"]), put(box((0, y, zt + .002), (cov.get("rib_len", .42), .018, .012), .005)))
+    for (px, py, sx, sy, mat) in cov.get("plates", []):
+        n.add(mat, put(box((px, py, zt + .003), (sx, sy, .010), .004)))
+
+
+def inline(B, e, n, x, zt, xr, count):
+    """Рядный мотор: блок, головка, катушки, коллектор с турбиной и ресивер; across — стоит поперёк."""
+    R = rot("z", 90) if e.get("across") else None
+    put = lambda m: place(m, (x, 0, 0), R)
+    pitch, L = .100, .100 * count + .10
+    n.add("Engine", put(box((0, 0, .48), (L, .22, .34), .03)))
+    n.add(e["head_mat"], put(box((0, 0, .70), (L, .25, .13), .03)))
+    for q in range(count):
+        xx = (q - (count - 1) / 2) * pitch
+        n.add("Dark", put(place(lathe([(.0005, .03), (.018, .028), (.020, 0)], 16, "z"), (xx, .03, .770))))
+        n.add("Metal", put(tube(bezier([(xx, -.12, .68), (xx * .8, -.21, .66), (xx * .55, -.25, .56)], 10), .019, 12)))
+        n.add(e["pipe_mat"], put(tube(bezier([(xx, .12, .70), (xx, .19, .73), (xx, .25, .69)], 10), .022, 12)))
+    n.add(e["pipe_mat"], put(box((0, .30, .68), (L * .92, .12, .13), .05)))
+    if e.get("turbo"):
+        for dx in (.13, -.13) if count == 6 else (0,):
+            n.add("Metal", put(place(lathe([(.03, -.05), (.075, -.045), (.085, -.01), (.075, .03), (.04, .045), (.03, .05)], 32, "x"), (dx, -.28, .55))))
+        n.add(e["pipe_mat"], tube(bezier([(xr - .10, -.40, .55), (x + .20, -.42, .66), (x, -.40, .60)], 18), .036, 18))
+    n.add("Plastic", box((xr - .16, .40, zt - .06), (.24, .30, .14), .04))
+    n.add(e["pipe_mat"], tube(bezier([(xr - .16, .36, zt - .05), (x + .10, .34, zt - .06), (x + .02, .30, .72)], 18), .038, 18))
+    cover(n, e["cover"], x, zt, R)
+
+
+def block(B, e, n, x, zt, xr=None):
+    """Мотор по раскладке: V6, V8, V10, рядный или электрический."""
+    kind = e.get("layout", "v8")
+    xr = x + .60 if xr is None else xr
+    if kind == "ev":
+        n.add("Metal", box((x, 0, .50), (.42, .62, .28), .04), box((x - .28, .22, .66), (.20, .34, .14), .02))
+        for s in (1, -1):
+            n.add("Orange", tube(bezier([(x + .10, s * .16, .64), (x - .10, s * .30, .72), (x - .36, s * .26, .70)], 20), .012, 12))
+        return cover(n, e["cover"], x, zt)
+    banks, count = BLOCKS[kind]
+    if banks == 1:
+        return inline(B, e, n, x, zt, xr, count)
+    # Блок, головки, турбины в развале, впуск и выпуск.
+    L = .54 + (count - 4) * .12
+    n.add("Engine", box((x, 0, .47), (L + .02, .34, .24), .03))
+    for s in (1, -1):
+        R = rot("x", s * -45)
+        n.add("Engine", box((x, s * .17, .58), (L, .19, .20), .02, R))
+        n.add(e["head_mat"], box((x, s * .235, .655), (L + .01, .17, .06), .022, R))
+        for q in range(count):
+            xx = x + (q - (count - 1) / 2) * .133
+            n.add("Dark", place(place(lathe([(.0005, .03), (.020, .028), (.022, 0)], 16, "z"), rot=R), (xx, s * .265, .690)))
+            n.add("Metal", tube(bezier([(xx, s * .28, .56), (xx + .01, s * .37, .53), (xx - .03, s * .39, .45)], 10), .020, 12))
+        if e.get("turbo", True):
+            n.add("Metal", place(lathe([(.03, -.05), (.075, -.045), (.085, -.01), (.075, .03), (.04, .045), (.03, .05)], 32, "x"), (x - .06 + .2 * (s > 0), s * .06, .72)))
+        n.add(e["pipe_mat"], tube(bezier([(xr - .12, s * .47, .66), (xr - .26, s * .44, zt - .02), (x + .20, s * .33, zt - .01), (x + .05, s * .15, zt - .04)], 24), .036, 18))
+        n.add("Plastic", box((xr - .16, s * .42, zt - .04), (.24, .24, .13), .035))
+        n.add("Belt", tube(bezier([(xr - .02, s * .30, .74), (x + .3, s * .26, .72), (x + .24, s * .18, .62)], 16), .018, 12))
+    cover(n, e["cover"], x, zt)
     for y, z, r in ((0, .44, .075), (.13, .54, .045), (-.13, .54, .05), (0, .62, .06)):
         n.add("Metal", place(lathe([(.0005, .012), (r * .3, .012), (r, .008), (r, -.012), (.0005, -.012)], 32, "x"), (x + .30, y, z)))
     n.add("Belt", tube([(x + .30, .08, .44), (x + .30, .175, .54), (x + .30, .06, .67), (x + .30, -.06, .67), (x + .30, -.18, .54), (x + .30, -.08, .44), (x + .30, .08, .44)], .009, 8))
@@ -421,25 +545,50 @@ def engine_bay(B, c):
 
 # ---------- днище ----------
 def underbody(B, c):
+    shifted(B, lambda: floor_pan(B, c), (0, 0, c.get("raise", 0)))
+    suspension(B, c)
+
+
+def floor_pan(B, c):
     n, wb, z = B.node("Body"), c["wheelbase"] / 2, .165
-    sill = c["width"] / 2 - .13
+    e = c["engine"]
+    lift = c.get("raise", 0)
+    tail = min(.62, -c["rear"] - wb - .21 - c.get("pan_gap", 0) * 1.1)
+    nose = c["front"] - wb - .11 - c.get("pan_gap", .139)
+    sill = c["width"] / 2 - c.get("pan_side", .13)
     for s in (1, -1):
         n.add("Plastic", box((0, s * (sill / 2 + .10), z), (2 * wb - .86, sill - .20, .012), .005))
         for q in np.linspace(-.8, .8, 9):  # рёбра жёсткости панелей
             n.add("Plastic", box((q, s * (sill / 2 + .10), z - .007), (.018, sill - .26, .008), .003, k=1))
         n.add("Dark", box((0, s * (sill + .015), z + .012), (2 * wb - .86, .06, .05), .015))
-    n.add("Plastic", box((wb + .42, 0, z + .01), (.62, 1.05, .012), .005), box((wb - .22, 0, z + .005), (.55, .95, .012), .005))
+    n.add("Plastic", box((wb + .11 + nose / 2, 0, z + .01), (nose, 1.05, .012), .005), box((wb - .22, 0, z + .005), (.55, .95, .012), .005))
     for q in range(5):
         n.add("Dark", box((wb + .28, -.30 + .15 * q, z + .002), (.10, .10, .006), .002, k=1))
     xb = -wb
     pipe = "Metal"
+    if e.get("layout") == "ev":      # батарея вместо выхлопа
+        n.add("Metal", box((0, 0, z + .03), (2 * wb - .95, c["width"] - .52, .05), .012))
+        return
     for s in (1, -1):
-        n.add(pipe, tube(bezier([(wb - .30, s * .16, .30), (wb - .55, s * .11, .235), (.3, s * .075, .222), (-.7, s * .075, .222), (-1.05, s * .11, .225), (xb + .10, s * .20, .245), (xb - .32, s * .36, .30)], 48), .034, 18))
-        for x, l, r in ((.62, .34, .058), (-.35, .46, .062)):
+        if e.get("mid"):
+            n.add(pipe, tube(bezier([(e["x"], s * .25, .32), (xb - .05, s * .30, .30), (c["muffler"][0] + .1, s * .30, .32)], 24), .034, 18))
+        else:
+            n.add(pipe, tube(bezier([(wb - .30, s * .16, .30), (wb - .55, s * .11, .235), (.3, s * .075, .222), (-.7, s * .075, .222), (-1.05, s * .11, .225), (xb + .10, s * .20, .245), (xb - .32, s * .36, .30)], 48), .034, 18))
+        for x, l, r in () if e.get("mid") else ((.62, .34, .058), (-.35, .46, .062)):
             n.add(pipe, place(lathe([(.034, -l / 2), (r, -l / 2 + .05), (r, l / 2 - .05), (.034, l / 2)], 28, "x"), (x, s * .085, .228)))
         n.add(pipe, box((c["muffler"][0], s * c["muffler"][1], .335), (.30, .50, .17), .07, k=6))
         for tip in c["tips"]:
-            n.add(pipe, tube([(c["muffler"][0] - .12, s * abs(tip[0]), .325), (tip[2] + .10, s * abs(tip[0]), tip[1])], .036, 16))
+            n.add(pipe, tube([(c["muffler"][0] - .12, s * abs(tip[0]), .325), (tip[2] + .10, s * abs(tip[0]), tip[1] - lift)], .036, 16))
+    if not e.get("mid"):
+        n.add("Dark", tube([(wb - .75, 0, .285), (xb + .16, 0, .29)], .032, 18))
+        n.add("Engine", place(lathe([(.03, -.14), (.09, -.10), (.13, -.02), (.12, .06), (.05, .14)], 28, "x"), (xb, 0, .30)), box((wb - .52, 0, .30), (.50, .26, .20), .05))
+    n.add("Plastic", box((xb + .42, 0, .27), (.34, .95, .11), .04), box((xb - .21 - tail / 2, 0, z + .09), (tail, .95, .015), .005))
+
+
+def suspension(B, c):
+    n, wb = B.node("Body"), c["wheelbase"] / 2
+    xb = -wb
+    for s in (1, -1):
         # Рычаги, пружины, амортизаторы.
         for x, tr, r in ((wb, c["track"][0], c["tire"][0]), (xb, c["track"][1], c["tire"][2])):
             hub = np.array([x, s * (tr / 2 - .13), r])
@@ -452,8 +601,5 @@ def underbody(B, c):
             coil = np.column_stack([x + .052 * np.cos(t * 7 * 2 * np.pi), np.full(90, s * .50) + .052 * np.sin(t * 7 * 2 * np.pi), r - .06 + .30 * t])
             n.add("Orange" if c.get("coil") else "Metal", tube(coil, .0065, 8))
             n.add("Dark", tube([(x, s * .50, r - .10), (x, s * .50, r + .28)], .024, 14))
-    n.add("Dark", tube([(wb - .75, 0, .285), (xb + .16, 0, .29)], .032, 18))
-    n.add("Engine", place(lathe([(.03, -.14), (.09, -.10), (.13, -.02), (.12, .06), (.05, .14)], 28, "x"), (xb, 0, .30)), box((wb - .52, 0, .30), (.50, .26, .20), .05))
     for x in (wb, xb):
         n.add("Dark", box((x + .20, 0, .235), (.08, .74, .05), .015), box((x - .20, 0, .235), (.08, .74, .05), .015))
-    n.add("Plastic", box((xb + .42, 0, .27), (.34, .95, .11), .04), box((xb - .52, 0, z + .09), (.62, .95, .015), .005))

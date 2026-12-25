@@ -22,17 +22,50 @@ from builder import Builder  # noqa: E402
 from shell import build_shell, join  # noqa: E402
 
 
+def snapshot(B):
+    return {(n, k): len(q) for n, node in B.nodes.items() for k, q in node.parts.items()}
+
+
+def outside(B, old, limit=.012):
+    """Детали салона, мотора и днища, которые вышли наружу сквозь кузов: (узел, материал) -> метры и место."""
+    from scipy.spatial import cKDTree
+    s, bad = B.shell, {}
+    tree = cKDTree(s.v)
+    low = s.z.min() + .03
+    for n, node in B.nodes.items():
+        if n.startswith(("Wheel", "Caliper")):
+            continue
+        for k, q in node.parts.items():
+            v = [m.v for m in q[old.get((n, k), 0):] if len(m.v)]
+            if not v:
+                continue
+            v = np.vstack(v)
+            v = v[v[:, 2] > low + .06]
+            if not len(v):
+                continue
+            d, i = tree.query(v)
+            h = np.einsum("ij,ij->i", v - s.v[i], s.n[i])
+            h[d > 2.5 * np.abs(h) + .02] = 0      # ближайшая точка сбоку, а не напротив
+            j = h.argmax()
+            if h[j] > limit:
+                bad[n, k] = (round(float(h[j]), 3), v[j].round(2).tolist())
+    return bad
+
+
 def make(car, step):
     c = importlib.import_module("cars." + car).CAR
     B = Builder(build_shell(c, step))
     common.hinges(B, c)
     c["exterior"](B, c)
+    old = snapshot(B)
     if "cabin" in c:
         parts.wheels(B, c)
         parts.interior(B, c)
         parts.liner(B, c, c["glass_fields"])
         parts.engine_bay(B, c)
         parts.underbody(B, c)
+        for key, value in outside(B, old).items():
+            print("OUTSIDE", car, *key, *value)
     B.finish_body()
     return c, B
 
@@ -139,10 +172,12 @@ def rig_row(c, B):
         return "{%.4f, %.4f, %.4f}" % (v[0], -v[1] + 0.0, v[2])
     k = c["cabin"]
     order = ["Door_FL", "Door_FR", "Door_RL", "Door_RR", "Hood", "Trunk", "SteeringWheel", "Pedal_Throttle", "Pedal_Brake"]
-    fields = [p(B.nodes[n].pivot) for n in order]
-    eye = (k["front_seat"][0] - .07, .37, k["front_seat"][1] + .70)
+    # У двухдверной машины задних дверей нет: узел пустой, ось берётся от передней двери.
+    fields = [p(B.nodes[n if n in B.nodes else n.replace("Door_R", "Door_F")].pivot) for n in order]
+    dx, dz = k.get("shift", (0, 0))
+    eye = (k["front_seat"][0] - .07 + dx, .37, k["front_seat"][1] + .70 + dz)
     mir = c["mirror"]
-    return '{"%s", %.4f, {{%s}}, %.0f, %s, %s, %s, %.1f, %d},' % (c["id"], c["wheelbase"], ", ".join(fields), c["hinges"].get("trunk_angle", 70), p(eye), p((mir[0], mir[1], mir[2])), p((k["inner_mirror"][0], 0, k["inner_mirror"][1])), c["style"].get("wheel_tilt", 24), c["style"].get("cluster", 0))
+    return '{"%s", %.4f, {{%s}}, %.0f, %s, %s, %s, %.1f, %d, %d},' % (c["id"], c["wheelbase"], ", ".join(fields), c["hinges"].get("trunk_angle", 70), p(eye), p((mir[0], mir[1], mir[2])), p((k["inner_mirror"][0] + dx, 0, k["inner_mirror"][1] + dz)), c["style"].get("wheel_tilt", 24), c["style"].get("cluster", 0), {"gull": 1, "butterfly": 2}.get(c.get("door_kind"), 0))
 
 
 def main():
@@ -172,12 +207,16 @@ def main():
         for name, o in objects.items():
             node = B.nodes[name.replace("_Glass", "")]
             if node.axis:
-                o.rotation_euler["xyz".index(node.axis)] = np.radians(node.limit)
+                if isinstance(node.axis, str):
+                    o.rotation_euler["xyz".index(node.axis)] = np.radians(node.limit)
+                else:
+                    o.rotation_mode = "AXIS_ANGLE"
+                    o.rotation_axis_angle = (np.radians(node.limit), *node.axis)
     if a.render:
         import render
         render.studio()
         for view in a.render.split(","):
-            render.shot(os.path.abspath(os.path.join(a.out, f"{a.car}_{view}.png")), view, tuple(map(int, a.size.split("x"))), a.samples)
+            render.shot(os.path.abspath(os.path.join(a.out, f"{a.car}_{view}.png")), view, tuple(map(int, a.size.split("x"))), a.samples, c["cabin"].get("shift", (0, 0)))
 
 
 if __name__ == "__main__":

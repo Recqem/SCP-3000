@@ -34,10 +34,12 @@ def studio():
         s.collection.objects.link(o)
 
 
-def shot(path, view, size=(1280, 720), samples=48):
+def shot(path, view, size=(1280, 720), samples=48, shift=(0, 0)):
     s = bpy.context.scene
     bpy.data.objects["Plane"].hide_render = view == "under"
     pos, at, lens = VIEWS[view] if isinstance(view, str) else view
+    if view in ("cockpit", "cabin"):   # салон сдвинут относительно базовой посадки
+        pos, at = ((p[0] + shift[0], p[1], p[2] + shift[1]) for p in (pos, at))
     cam = bpy.data.cameras.new("c")
     cam.lens, cam.clip_start = lens, .02
     o = bpy.data.objects.new("c", cam)

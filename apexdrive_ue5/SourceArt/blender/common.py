@@ -29,6 +29,8 @@ def glazing(B, c, dlo, windshield, backlight):
     """Стёкла: лобовое и заднее по дуге кузова, боковые в чёрной рамке."""
     ws = lambda m: np.maximum.reduce([windshield[0] - m.xp, m.xp - windshield[1], (.045 - m.e) * .5, (.012 - m.hd) * .8])
     bl = lambda m: np.maximum.reduce([backlight[0] - m.xp, m.xp - backlight[1], (.055 - m.e) * .5, (.02 - m.hd) * .8])
+    if callable(backlight):      # окно задней двери задано контуром
+        bl = backlight
     for name, f in (("Windshield", ws), ("Backlight", bl)):
         node = c.get("backlight_node", "Body") if name == "Backlight" else "Body"
         B.hole(f)
@@ -37,9 +39,12 @@ def glazing(B, c, dlo, windshield, backlight):
     return ws, bl
 
 
-def handle(B, node, x, z, y_sign, y, chrome=False):
-    """Ручка двери: дуга с нишей."""
+def handle(B, node, x, z, y_sign, y, chrome=False, kind="arc"):
+    """Ручка двери: дуга или утопленная заподлицо пластина."""
     s = y_sign
+    if kind == "flush":
+        B.node(node).add("Chrome" if chrome else "Paint", box((x, s * (y + .003), z), (.21, .012, .026), .005))
+        return
     p = bezier([(x + .105, s * (y - .004), z), (x + .06, s * (y + .026), z + .002), (x - .06, s * (y + .026), z + .002), (x - .105, s * (y - .004), z)], 16)
     B.node(node).add("Chrome" if chrome else "Paint", tube(p, [.010] + [.0125] * (len(p) - 2) + [.010], 12))
 
@@ -187,14 +192,16 @@ def side_y(B, x, z):
     return s.y[i]
 
 
-def doors(B, c, dlo, door_f, door_r, panes_f, panes_r, handles, split=-.265, chrome=None, handle_chrome=False):
-    """Четыре двери: панель, стёкла, чёрные стойки, окантовка, ручка, зеркало."""
+def doors(B, c, dlo, door_f, door_r, panes_f, panes_r, handles, split=-.265, chrome=None, handle_chrome=False, handle_kind="arc"):
+    """Две или четыре двери (door_r = None у купе): панель, стёкла, чёрные стойки, окантовка, ручка, зеркало."""
     from builder import side, left, right
     glass = any_of(*panes_f, *panes_r)
     pillar = both(dlo, lambda m: -glass(m))
     B.hole(both(dlo, lambda m: m.e - .03))
     for half, tag, s in ((left, "L", 1), (right, "R", -1)):
         for door, name, panes, (hx, hz) in ((door_f, "Door_F", panes_f, handles[0]), (door_r, "Door_R", panes_r, handles[1])):
+            if door is None:
+                continue
             node = name + tag
             B.panel(node, both(door, half))
             # Накладки внутри своей двери; всё, что за её краем, остаётся на кузове.
@@ -203,8 +210,8 @@ def doors(B, c, dlo, door_f, door_r, panes_f, panes_r, handles, split=-.265, chr
                 B.on(node, both(pane, own), "GlassDark", -.006, -.010)
             B.on(node, both(pillar, own), "BlackGloss", -.003, -.014)
             B.on(node, both(band(dlo, .012), own), chrome or "BlackGloss", .002, -.012)
-            handle(B, node, hx, hz, s, side_y(B, hx, hz), handle_chrome)
-        rest = both(half, lambda m: -np.minimum(door_f(m), door_r(m)))
+            handle(B, node, hx, hz, s, side_y(B, hx, hz), handle_chrome, handle_kind)
+        rest = both(half, lambda m: -np.minimum(door_f(m), door_r(m)) if door_r else -door_f(m))
         for pane in c.get("fixed_panes", []):
             B.on("Body", both(pane, rest), "GlassDark", -.006, -.010)
         inside = c.get("fixed_panes", [])
@@ -218,8 +225,13 @@ def hinges(B, c):
     """Узлы с осями открывания до вырезания панелей."""
     h = c["hinges"]
     for tag, s in (("L", 1), ("R", -1)):
-        for name in ("Door_F", "Door_R"):
-            B.node(name + tag, (h[name], s * (c["width"] / 2 - .06), .60), "z", -62 * s)
+        for name in c.get("names", ("Door_F", "Door_R")):
+            if c.get("door_kind") == "gull":      # «крыло чайки»: петли у оси крыши
+                B.node(name + tag, h["gull"][:1] + (s * h["gull"][1], h["gull"][2]), "x", 72 * s)
+            elif c.get("door_kind") == "butterfly":
+                B.node(name + tag, (h[name], s * (c["width"] / 2 - .10), .60), (-.6, 0, .8), -70 * s)
+            else:
+                B.node(name + tag, (h[name], s * (c["width"] / 2 - .06), .60), "z", -62 * s)
     B.node("Hood", h["Hood"], "y", -52)
     B.node("Trunk", h["Trunk"], "y", h.get("trunk_angle", 70))
 

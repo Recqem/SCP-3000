@@ -236,7 +236,7 @@ def build_shell(c, step=0.014):
         z = sill(x) * (1 - s) + shoulder(x) * s
         y = width(x) + side(s)
         for ax_, amp in ((wb, c["flare"][0]), (-wb, c["flare"][1])):
-            r = np.hypot(x - ax_, z - .35)
+            r = np.hypot(x - ax_, z - c.get("flare_z", .35))
             y = y + amp * np.exp(-((r - .40) / .13) ** 2) * sstep(0.02, .2, s)
         for line in c.get("creases", []):  # характерные линии боковины
             zl = curve(line["z"])(x)
