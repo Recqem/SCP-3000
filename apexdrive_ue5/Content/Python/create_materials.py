@@ -298,7 +298,7 @@ def drops_and_dirt(g):
 def paint():
     g = Graph("M_ApexPaint")
     g.mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-    color, rough, metal = g.vector("Color", (0.6, 0.02, 0.02, 1)), g.scalar("Roughness", 0.25), g.scalar("Metallic", 0.6)
+    color, rough, metal = g.vector("Color", (0.6, 0.02, 0.02, 1)), g.scalar("Roughness", 0.42), g.scalar("Metallic", 0.35)
     damage, livery, imported = g.scalar("Damage", 0.0), g.scalar("Livery", 0.0), g.scalar("Imported", 0.0)
     drops, mask, wet = drops_and_dirt(g)
     # У импортированных машин вид сверху для винила лежит во второй развёртке, у заготовки — в первой.

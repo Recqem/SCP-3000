@@ -50,7 +50,7 @@ private:
 	std::deque<ReplayFrame> frames;
 };
 
-struct OwnedCar { Tuning tuning; float color[3] = {.6f, .02f, .02f}; float metallic = .6f, roughness = .25f; int livery = 0; std::string wheels; }; // wheels: id машины, чьи диски стоят; пусто — свои
+struct OwnedCar { Tuning tuning; float color[3] = {.6f, .02f, .02f}; float metallic = .35f, roughness = .42f; int livery = 0; std::string wheels; }; // wheels: id машины, чьи диски стоят; пусто — свои
 
 struct Profile
 {

@@ -23,8 +23,8 @@ struct FApexSavedCar
 	UPROPERTY() TArray<int32> Parts;      // engine, tires, brakes, weight, gearbox, aero
 	UPROPERTY() TArray<double> Setup;     // finalDriveScale, brakeBias, camberGrip, затем подвеска: springs, dampers, rideHeight, antiRollFront, antiRollRear
 	UPROPERTY() FLinearColor Paint = FLinearColor::Red;
-	UPROPERTY() float Metallic = 0.6f;
-	UPROPERTY() float Roughness = 0.25f;
+	UPROPERTY() float Metallic = 0.35f;
+	UPROPERTY() float Roughness = 0.42f;
 	UPROPERTY() int32 Livery = 0;
 	UPROPERTY() FString Wheels;           // чьи диски, пусто — свои
 };
