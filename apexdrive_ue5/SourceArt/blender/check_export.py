@@ -8,6 +8,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 import mats  # noqa: E402
+from io_scene_fbx import parse_fbx  # noqa: E402
+
+
+def raw(path):
+    """Числа, которые увидит Unreal: единица файла, масштаб узла и сами вершины без пересчёта Blender."""
+    def find(e, name):
+        return [x for x in e.elems if x and x.id == name]
+    root = parse_fbx.parse(path)[0]
+    unit = [p.props[4] for p in find(find(root, b"GlobalSettings")[0], b"Properties70")[0].elems if p.props[0] == b"UnitScaleFactor"][0]
+    objects = find(root, b"Objects")[0]
+    v = np.array(find(find(objects, b"Geometry")[0], b"Vertices")[0].props[0]).reshape(-1, 3)
+    scale = [p.props[4:] for m in find(objects, b"Model") for p in find(m, b"Properties70")[0].elems if p.props[0] == b"Lcl Scaling"]
+    return unit, v, scale
 
 folder = sys.argv[1].rstrip("/")
 car = importlib.import_module("cars." + os.path.basename(folder)).CAR
@@ -17,6 +30,11 @@ for path in sorted(glob.glob(folder + "/*.fbx")):
     name = os.path.basename(path)[:-4]
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=path)
+    unit, points, scale = raw(path)
+    if abs(unit - 1) > 1e-6 or any(abs(k - 1) > 1e-4 for s in scale for k in s):
+        bad.append(f"{name}: файл не в сантиметрах: единица {unit}, масштаб {scale}")
+    if name == "Body" and abs(np.ptp(points[:, 0]) - 100 * (car["front"] - car["rear"])) > 6:
+        bad.append(f"Body: длина в файле {np.ptp(points[:, 0]):.1f}, нужны сантиметры")
     new = [o for o in bpy.data.objects if o not in before]
     if len(new) != 1:
         bad.append(f"{name}: объектов {len(new)}")

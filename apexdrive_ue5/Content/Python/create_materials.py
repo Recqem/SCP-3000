@@ -7,7 +7,8 @@ import sys
 
 import unreal
 
-ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+# APEX_ROOT задаёт import_all.py: там скрипты могут лежать вне открытого проекта
+ROOT = os.environ.get("APEX_ROOT") or unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 sys.path[:0] = [os.path.join(ROOT, "Content", "Python"), os.path.join(ROOT, "SourceArt", "blender")]
 from apex_hlsl import CLUSTER, DIRT, DROPS, PAINT_COLOR, SCREEN  # noqa: E402
 from mats import CLEAR, MATS, TILES  # noqa: E402
@@ -92,6 +93,17 @@ F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
 MP = unreal.MaterialProperty
 
 
+def coat(g, node, index):
+    """Слой лака (0) и его шероховатость (1). В Python эти выходы скрыты: если движок их не отдаёт,
+    остаются значения по умолчанию — лак полный, шероховатость 0,1, грязь и повреждения его не гасят."""
+    try:
+        done = MEL.connect_material_property(node, "", MP.cast(16 + index))
+    except Exception:  # движок бросает разные типы
+        done = False
+    if not done:
+        unreal.log_warning(f"{g.path}: clear coat input {index} is not scriptable, using the engine default")
+
+
 def surface():
     g = Graph("M_ApexSurface")
     color, rough, metal, wet = g.vector("Color", (0.5, 0.5, 0.5, 1)), g.scalar("Roughness", 0.8), g.scalar("Metallic", 0.0), g.scalar("Wetness", 0.0)
@@ -137,8 +149,8 @@ def paint():
     g.out(g.custom(PAINT_COLOR, F3, {"UV": plan, "Color": color, "Livery": livery, "DirtMask": mask}), MP.MP_BASE_COLOR)
     g.out(g.custom("return Metal * (1.0 - D);", F1, {"Metal": metal, "D": mask}), MP.MP_METALLIC)
     g.out(g.custom("return lerp(Rough, 0.9, D);", F1, {"Rough": rough, "D": mask}), MP.MP_ROUGHNESS)
-    g.out(g.custom("return saturate(1.0 - D - 0.5 * Damage);", F1, {"D": mask, "Damage": damage}), MP.MP_CUSTOM_DATA_0)
-    g.out(g.custom("return lerp(0.06 + 0.4 * Damage, 0.02, Wet);", F1, {"Damage": damage, "Wet": wet}), MP.MP_CUSTOM_DATA_1)
+    coat(g, g.custom("return saturate(1.0 - D - 0.5 * Damage);", F1, {"D": mask, "Damage": damage}), 0)
+    coat(g, g.custom("return lerp(0.06 + 0.4 * Damage, 0.02, Wet);", F1, {"Damage": damage, "Wet": wet}), 1)
     flakes = texture("Flakes", "N")
     bump(g, drops, sample(g, flakes, "N", 0.05) if flakes else None)
     g.finish()
@@ -179,8 +191,8 @@ def car_slot(name):
     g.out(g.scalar("Metallic", metal), MP.MP_METALLIC)
     if extra.get("coat"):
         g.mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-        g.out(g.scalar("Coat", extra["coat"]), MP.MP_CUSTOM_DATA_0)
-        g.out(g.scalar("CoatRoughness", 0.03), MP.MP_CUSTOM_DATA_1)
+        coat(g, g.scalar("Coat", extra["coat"]), 0)
+        coat(g, g.scalar("CoatRoughness", 0.03), 1)
     if name in ("Cluster", "Screen"):
         uv, glow = g.node(unreal.MaterialExpressionTextureCoordinate), g.scalar("Glow", 1.0)
         inputs = {"UV": uv, "Glow": glow}

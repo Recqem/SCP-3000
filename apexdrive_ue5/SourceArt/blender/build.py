@@ -4,12 +4,14 @@
 """
 import argparse
 import importlib
+import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
+from mathutils import Matrix  # noqa: E402
 from scipy.sparse import coo_matrix  # noqa: E402
 from scipy.sparse.csgraph import connected_components  # noqa: E402
 import common  # noqa: E402
@@ -113,13 +115,22 @@ def export(car, objects, folder, glb):
     if glb:
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{car}.glb"), use_selection=True, export_format="GLB")
+    # Вершины пишем сразу в сантиметрах: обычный импортёр Unreal единицы файла не пересчитывает.
+    units = bpy.context.scene.unit_settings
+    metre, units.scale_length = units.scale_length, .01
     for name, o in objects.items():
         bpy.ops.object.select_all(action="DESELECT")
+        o.data.transform(Matrix.Scale(100, 4))
         keep, o.location = o.location.copy(), (0, 0, 0)
         bpy.context.view_layer.update()
         o.select_set(True)
         bpy.ops.export_scene.fbx(filepath=os.path.join(out, f"{name}.fbx"), use_selection=True, mesh_smooth_type="FACE", use_mesh_modifiers=False, add_leaf_bones=False, bake_anim=False, apply_scale_options="FBX_SCALE_ALL")
+        o.data.transform(Matrix.Scale(.01, 4))
         o.location = keep
+    units.scale_length = metre
+    # Где стоит каждый узел, в координатах Unreal (Y вправо, сантиметры): по этому файлу машина собирается в редакторе.
+    with open(os.path.join(out, "placement.json"), "w") as f:
+        json.dump({name: [round(k * 100, 3) for k in (o.location.x, -o.location.y, o.location.z)] for name, o in objects.items()}, f, indent=1)
 
 
 def rig_row(c, B):

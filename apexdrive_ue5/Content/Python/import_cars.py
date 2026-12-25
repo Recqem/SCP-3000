@@ -8,7 +8,8 @@ import sys
 
 import unreal
 
-ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+# APEX_ROOT задаёт import_all.py: там скрипты могут лежать вне открытого проекта
+ROOT = os.environ.get("APEX_ROOT") or unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 ART = os.path.join(ROOT, "SourceArt")
 sys.path.insert(0, os.path.join(ART, "blender"))
 from mats import CLEAR  # noqa: E402
@@ -20,12 +21,14 @@ MESHES = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
 LODS = ((1.0, 1.0), (0.45, 0.45), (0.15, 0.2), (0.04, 0.07))
 
 
-def run(filename, folder, name, options=None):
+def run(filename, folder, name, options=None, factory=None):
     task = unreal.AssetImportTask()
     for key, value in dict(filename=filename, destination_path=folder, destination_name=name, automated=True, replace_existing=True, save=True).items():
         task.set_editor_property(key, value)
     if options:
         task.set_editor_property("options", options)
+    if factory:
+        task.set_editor_property("factory", factory)
     TOOLS.import_asset_tasks([task])
     asset = unreal.load_asset(f"{folder}/{name}")
     if not asset:
@@ -35,6 +38,8 @@ def run(filename, folder, name, options=None):
 
 def import_mesh(path, car, node):
     options = unreal.FbxImportUI()
+    options.set_editor_property("automated_import_should_detect_type", False)
+    options.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH)
     options.set_editor_property("import_mesh", True)
     options.set_editor_property("import_as_skeletal", False)
     options.set_editor_property("import_materials", False)
@@ -44,7 +49,12 @@ def import_mesh(path, car, node):
     data.set_editor_property("auto_generate_collision", False)
     data.set_editor_property("generate_lightmap_u_vs", False)
     data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
-    mesh = run(path, f"/Game/Cars/{car}", f"SM_{car}_{node}", options)
+    mesh = run(path, f"/Game/Cars/{car}", f"SM_{car}_{node}", options, unreal.FbxFactory())  # фабрика явно: Interchange понимает эти настройки иначе
+    if node == "Body":
+        box = mesh.get_bounding_box()
+        length = box.max.x - box.min.x
+        if not 380 < length < 560:
+            raise RuntimeError(f"{car}: body is {length:.1f} cm long, wrong units or axes")
     reduction = unreal.StaticMeshReductionOptions()
     reduction.set_editor_property("auto_compute_lod_screen_size", False)
     reduction.set_editor_property("reduction_settings", [unreal.StaticMeshReductionSettings(percent_triangles=p, screen_size=s) for p, s in LODS])
