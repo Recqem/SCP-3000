@@ -249,7 +249,7 @@ def build_shell(c, step=0.014):
     ss = np.linspace(0, 1, ns)
     rings = [np.stack(ring(s), 1) for s in ss]
     base = np.array(rings)                       # ns × nu × 3
-    excess = base[:, :, 1].max() - c["width"] / 2   # заводская ширина соблюдается точно
+    excess = base[:, :, 1].max() - c.get("shell_width", c["width"]) / 2   # заводская ширина соблюдается точно
     if abs(excess) > 1e-6:
         plain = width
         width = lambda x: plain(x) - excess
