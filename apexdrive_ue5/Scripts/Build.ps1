@@ -35,7 +35,7 @@ function Invoke-Python([string]$Name, [string]$Script) {
 	Invoke-Step $Name { & $Editor $Project -run=pythonscript "-script=$Root\Content\Python\$Script" -unattended -nosplash }
 }
 $Models = @(Get-ChildItem "$Root\SourceArt\cars" -Recurse -Filter *.fbx -ErrorAction SilentlyContinue)
-$NeedCars = $Models.Count -and -not (Test-Path "$Root\Content\Cars\m5f90\SM_m5f90_Body.uasset")
+$NeedCars = @($Models | ForEach-Object { $_.Directory.Name } | Sort-Object -Unique | Where-Object { -not (Test-Path "$Root\Content\Cars\$_\SM_${_}_Body.uasset") }).Count -gt 0
 if (-not $Models.Count) { Write-Warning 'Моделей в SourceArt\cars нет: новые машины будут процедурными. Распакуйте архив моделей или запустите SourceArt\blender\build.py' }
 $NeedEnv = (Test-Path "$Root\SourceArt\env\SM_Tree_0.fbx") -and -not (Test-Path "$Root\Content\Env\SM_Tree_0.uasset")
 if (-not (Test-Path "$Root\SourceArt\env\SM_Tree_0.fbx") -and -not (Test-Path "$Root\Content\Env\SM_Tree_0.uasset")) { Write-Warning 'Моделей окружения в SourceArt\env нет: деревья и дома будут простыми фигурами' }

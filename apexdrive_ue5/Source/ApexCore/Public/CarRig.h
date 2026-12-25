@@ -17,6 +17,7 @@ struct CarRig
 	Vec3 eye, mirror, innerMirror; // mirror — левое, правое симметрично
 	double columnTilt = 22;
 	int cluster = 0; // рисунок приборов: 0 BMW, 1 Audi, 2 AMG
+	int doors = 0;   // двери: 0 обычные, 1 «крыло чайки», 2 «бабочка»
 };
 
 struct AxisAngle { Vec3 axis{0, 0, 1}; double angle = 0; }; // поворот по правилу FQuat(axis, angle)

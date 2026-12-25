@@ -77,7 +77,10 @@ static void TestTire()
 static void TestLongitudinal()
 {
 	struct Ref { const char* id; double t100, vmax, t200 = 0, tol = .15; };
-	const Ref refs[] = {{"m4", 3.9, 290}, {"rs7", 3.6, 305}, {"amggt", 3.7, 317}, {"gtr", 3.0, 315}, {"p911", 3.7, 308}, {"huracan", 2.9, 325}, {"supra", 4.3, 270}, {"m5f90", 3.3, 305, 10.8, .06}, {"rs6c8", 3.6, 305, 12.0, .06}, {"e63s", 3.4, 300, 0, .06}};
+	const Ref refs[] = {{"m4", 3.9, 290}, {"rs7", 3.6, 305}, {"amggt", 3.7, 317}, {"gtr", 3.0, 315}, {"p911", 3.7, 308}, {"huracan", 2.9, 325}, {"supra", 4.3, 270}, {"m5f90", 3.3, 305, 10.8, .06}, {"rs6c8", 3.6, 305, 12.0, .06}, {"e63s", 3.4, 300, 0, .06},
+		{"m3e46", 5.2, 250, 0, .06}, {"m3e92", 4.6, 250, 0, .06}, {"m3g80", 3.5, 290, 0, .06}, {"m4g82", 3.5, 290, 0, .06}, {"m5e60", 4.7, 250, 0, .06}, {"m5g90", 3.5, 305, 10.9, .06}, {"m8f92", 3.2, 305, 0, .06}, {"m2g87", 4.1, 250, 0, .06}, {"x5m", 3.8, 290, 0, .06},
+		{"rs3", 3.8, 290, 0, .06}, {"rs4b9", 4.1, 280, 0, .06}, {"rs5f5", 3.9, 280, 0, .06}, {"rs7c8", 3.6, 305, 12.0, .06}, {"r8v10", 3.2, 330, 9.9, .06}, {"r8gt", 3.6, 320, 0, .06}, {"rsq8", 3.8, 305, 13.7, .06}, {"ttrs", 3.7, 280, 0, .06}, {"rsetron", 3.3, 250, 0, .06},
+		{"c63s", 4.0, 290, 0, .06}, {"gtbs", 3.2, 325, 9.0, .06}, {"gt63s", 3.2, 315, 0, .06}, {"amgone", 2.9, 352, 7.0, .06}, {"s223", 4.4, 250, 0, .06}, {"g63", 4.5, 220, 0, .06}, {"sls", 3.8, 317, 0, .06}, {"sl63", 3.6, 315, 0, .06}, {"cls63", 3.6, 300, 0, .06}};
 	std::printf("  %-10s %8s %8s %8s %8s %8s\n", "car", "0-100", "ref", "vmax", "ref", "100-0,m");
 	for (const auto& c : Catalog())
 	{
@@ -611,7 +614,7 @@ static void TestRig()
 {
 	const double R = kPi / 180;
 	auto turn = [](const AxisAngle& q, const Vec3& v) { const double c = std::cos(q.angle), s = std::sin(q.angle); return v * c + Cross(q.axis, v) * s + q.axis * (Dot(q.axis, v) * (1 - c)); };
-	EXPECT(Rigs().size() >= 3, "%zu", Rigs().size());
+	EXPECT(Rigs().size() == 30, "%zu", Rigs().size());
 	for (const auto& r : Rigs())
 	{
 		const CarSpec* c = FindCar(r.id);
@@ -621,10 +624,13 @@ static void TestRig()
 		for (int i = 0; i < kCarParts; ++i)
 		{
 			const Vec3 p = r.pivot[i];
-			EXPECT(std::abs(p.x) < c->length / 2 && std::abs(p.y) < c->width / 2 && p.z > 0 && p.z < c->height, "%s %s", r.id.c_str(), PartName((CarPart)i));
+			// Начало координат посередине базы, а не кузова: у внедорожника корма дальше половины длины.
+			EXPECT(std::abs(p.x) < c->length / 2 + .2 && std::abs(p.y) < c->width / 2 && p.z > 0 && p.z < c->height, "%s %s", r.id.c_str(), PartName((CarPart)i));
 		}
 		// Открытая дверь уходит наружу, капот и крышка — вверх, педаль — вперёд.
-		EXPECT(turn(PartPose(r, CarPart::DoorFL, 1), {-1, 0, 0}).y < -.5 && turn(PartPose(r, CarPart::DoorFR, 1), {-1, 0, 0}).y > .5, "двери");
+		const Vec3 fl = turn(PartPose(r, CarPart::DoorFL, 1), {r.doors == 1 ? 0. : -1., r.doors == 1 ? -1. : 0, 0}), fr = turn(PartPose(r, CarPart::DoorFR, 1), {r.doors == 1 ? 0. : -1., r.doors == 1 ? 1. : 0, 0});
+		if (r.doors == 1) EXPECT(fl.z > .9 && fr.z > .9, "%s крыло чайки", r.id.c_str());
+		else EXPECT(fl.y < -.5 && fr.y > .5 && (r.doors == 0 || (fl.z > .2 && fr.z > .2)), "%s двери", r.id.c_str());
 		EXPECT(turn(PartPose(r, CarPart::Hood, 1), {1, 0, 0}).z > .5 && turn(PartPose(r, CarPart::Trunk, 1), {-1, 0, 0}).z > .5, "капот, багажник");
 		EXPECT(turn(PartPose(r, CarPart::Throttle, 1), {0, 0, -1}).x > .1, "педаль");
 		// Руль вправо: верх обода уходит к пассажиру (водитель слева).
@@ -683,9 +689,10 @@ static void TestSound()
 			const auto v = Listen(s, {rpm, thr, 40, .5, .5, .5, 0}, .4);
 			bool ok = true; for (float x : v) ok = ok && std::isfinite(x) && std::abs(x) <= .8f;
 			EXPECT(ok, "%s: перегруз", c.id.c_str());
-			EXPECT(Rms(v, 9600) > .01, "%s: тишина %f", c.id.c_str(), Rms(v, 9600));
+			EXPECT(s.electric || Rms(v, 9600) > .01, "%s: тишина %f", c.id.c_str(), Rms(v, 9600));
 		}
 		// Основной тон — частота вспышек: обороты / 120 * цилиндры.
+		if (s.electric) continue;
 		const double fire = 4000.0 / 120 * s.cylinders;
 		const auto v = Listen(s, {4000, 1, 0, 0, 0, 0, 0}, 1.2);
 		EXPECT(Tone(v, 9600, fire) > 6 * Tone(v, 9600, fire * 1.13), "%s тон %f", c.id.c_str(), Tone(v, 9600, fire));

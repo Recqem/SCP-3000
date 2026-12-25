@@ -19,9 +19,40 @@ SoundSpec SoundFor(const CarSpec& car)
 	s.exhaustHz = Clamp(150 - car.torqueNm * 0.07, 75, 140);
 	s.brightness = Clamp((car.redlineRpm - 5500) / 3500, 0.1, 1);
 	s.crackle = car.turbo ? 0.5 : 0.25;
-	if (car.id == "m5f90") { s.exhaustHz = 104; s.brightness = .62; s.crackle = .45; }
-	if (car.id == "rs6c8") { s.exhaustHz = 88; s.brightness = .40; s.crackle = .55; }
-	if (car.id == "e63s") { s.exhaustHz = 78; s.brightness = .50; s.crackle = .85; }
+	struct Voice { const char* id; double hz, bright, crackle; };
+	static const Voice voices[] = {
+		{"m5f90", 104, .62, .45},
+		{"rs6c8", 88, .4, .55},
+		{"e63s", 78, .5, .85},
+		{"m3e46", 132, .85, .15},
+		{"m3e92", 118, .9, .15},
+		{"m3g80", 108, .58, .6},
+		{"m4g82", 110, .6, .62},
+		{"m5e60", 122, .95, .15},
+		{"m5g90", 92, .45, .35},
+		{"m8f92", 102, .6, .5},
+		{"m2g87", 112, .56, .55},
+		{"x5m", 98, .55, .5},
+		{"rs3", 116, .66, .75},
+		{"rs4b9", 100, .42, .5},
+		{"rs5f5", 103, .45, .52},
+		{"rs7c8", 86, .42, .6},
+		{"r8v10", 126, .98, .45},
+		{"r8gt", 128, 1, .4},
+		{"rsq8", 84, .38, .55},
+		{"ttrs", 120, .7, .7},
+		{"c63s", 82, .52, .9},
+		{"gtbs", 112, .8, .8},
+		{"gt63s", 80, .52, .85},
+		{"amgone", 140, 1, .7},
+		{"s223", 75, .15, 0},
+		{"g63", 76, .45, .95},
+		{"sls", 86, .75, .8},
+		{"sl63", 79, .5, .8},
+		{"cls63", 80, .46, .85},
+	};
+	for (const Voice& v : voices)
+		if (car.id == v.id) { s.exhaustHz = v.hz; s.brightness = v.bright; s.crackle = v.crackle; }
 	return s;
 }
 
