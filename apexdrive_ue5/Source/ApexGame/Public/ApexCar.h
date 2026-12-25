@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "CarState.h"
 #include "Components/SynthComponent.h"
+#include "Engine/HitResult.h"
 #include "EngineSound.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/CriticalSection.h"

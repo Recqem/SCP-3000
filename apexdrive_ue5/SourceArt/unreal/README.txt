@@ -18,7 +18,8 @@
 5. Нужны Lumen, Nanite и SM6. Если их нет, перенесите настройки из Config\DefaultEngine.ini.
 
 СПОСОБ 3. Сама игра Apex Drive
-Скопируйте SourceArt\cars, SourceArt\textures и SourceArt\env в apexdrive_ue5\SourceArt и запустите Scripts\Build.ps1.
+В этих архивах игры нет, только модели. Игра - отдельный архив ApexDrive_UE5_Source.zip.
+Распакуйте его рядом с этой папкой (D:\ApexDrive и D:\ApexDriveCars) и запустите START_GAME.bat: он сам возьмёт отсюда модели.
 
 РУЧНОЙ ИМПОРТ FBX
 SourceArt\cars\<машина>\*.fbx. Размеры в сантиметрах, масштаб 1. Combine Meshes включить, Import Normals, материалы не импортировать.

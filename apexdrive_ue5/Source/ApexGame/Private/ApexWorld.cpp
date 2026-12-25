@@ -142,15 +142,15 @@ void AApexWorld::BuildTerrain()
 	TArray<double> Height;
 	Height.SetNumUninitialized(Side * Side);
 	auto Coord = [](int32 i) { return -apex::RoadNetwork::kHalfSize + (i - 1) * Cell; };
-	TArray<FLinearColor> Layers;
-	Layers.SetNumUninitialized(Side * Side);
+	TArray<FLinearColor> Blend; // не Layers: так называется поле AActor
+	Blend.SetNumUninitialized(Side * Side);
 	ParallelFor(Side, [&](int32 Y)
 	{
 		for (int32 X = 0; X < Side; ++X)
 		{
 			Height[Y * Side + X] = Net.TerrainHeight(Coord(X), Coord(Y));
 			const std::array<double, 4> L = apex::GroundLayers(Net, Coord(X), Coord(Y));
-			Layers[Y * Side + X] = FLinearColor(float(L[0]), float(L[1]), float(L[2]), float(L[3]));
+			Blend[Y * Side + X] = FLinearColor(float(L[0]), float(L[1]), float(L[2]), float(L[3]));
 		}
 	});
 
@@ -170,7 +170,7 @@ void AApexWorld::BuildTerrain()
 					V.Add(FVector(Coord(X), Coord(Y), Height[Y * Side + X]) * 100.0);
 					N.Add(FVector(Height[Y * Side + X - 1] - Height[Y * Side + X + 1], Height[(Y - 1) * Side + X] - Height[(Y + 1) * Side + X], 2 * Cell).GetSafeNormal());
 					UV.Add(FVector2D(Coord(X), Coord(Y))); // метры: размер плитки задаёт материал
-					Colors.Add(Layers[Y * Side + X]);
+					Colors.Add(Blend[Y * Side + X]);
 				}
 			}
 			for (int32 y = 0; y < Quads; ++y)

@@ -32,18 +32,16 @@ if (Get-Command cmake -ErrorAction SilentlyContinue) {
 
 Invoke-Step 'Сборка редактора' { & $Ubt ApexDriveEditor Win64 Development "-Project=$Project" -WaitMutex }
 function Invoke-Python([string]$Name, [string]$Script) {
-	Invoke-Step $Name { & $Editor $Project -run=pythonscript "-script=$Root\Content\Python\$Script" -unattended -nosplash }
+	Remove-Item "$Root\Setup_Report.txt" -ErrorAction SilentlyContinue
+	Start-Process (Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor.exe') -ArgumentList "`"$Project`" -ExecutePythonScript=`"$Root\Content\Python\$Script`"" -Wait
+	if (-not (Select-String -Path "$Root\Setup_Report.txt" -Pattern '^RESULT: OK' -Quiet -ErrorAction SilentlyContinue)) { throw "${Name}: см. Setup_Report.txt и Saved\Logs" }
 }
 $Models = @(Get-ChildItem "$Root\SourceArt\cars" -Recurse -Filter *.fbx -ErrorAction SilentlyContinue)
 $NeedCars = @($Models | ForEach-Object { $_.Directory.Name } | Sort-Object -Unique | Where-Object { -not (Test-Path "$Root\Content\Cars\$_\SM_${_}_Body.uasset") }).Count -gt 0
 if (-not $Models.Count) { Write-Warning 'Моделей в SourceArt\cars нет: новые машины будут процедурными. Распакуйте архив моделей или запустите SourceArt\blender\build.py' }
 $NeedEnv = (Test-Path "$Root\SourceArt\env\SM_Tree_0.fbx") -and -not (Test-Path "$Root\Content\Env\SM_Tree_0.uasset")
 if (-not (Test-Path "$Root\SourceArt\env\SM_Tree_0.fbx") -and -not (Test-Path "$Root\Content\Env\SM_Tree_0.uasset")) { Write-Warning 'Моделей окружения в SourceArt\env нет: деревья и дома будут простыми фигурами' }
-if ($NeedCars) { Invoke-Python 'Модели и текстуры машин' 'import_cars.py' }
-if ($NeedEnv) { Invoke-Python 'Модели и текстуры окружения' 'import_env.py' }
-if ($NeedCars -or $NeedEnv -or -not (Test-Path "$Root\Content\Materials\M_ApexGround.uasset")) { Invoke-Python 'Материалы' 'create_materials.py' }
-if ($NeedCars) { Invoke-Python 'Материалы на машинах' 'import_cars.py -slots' }
-if ($NeedEnv) { Invoke-Python 'Материалы на окружении' 'import_env.py -slots' }
+if ($NeedCars -or $NeedEnv -or -not (Test-Path "$Root\Content\Materials\M_ApexWater.uasset")) { Invoke-Python 'Модели и материалы' 'setup_game.py' }
 $Common = @('BuildCookRun', "-project=$Project", '-noP4', '-utf8output', "-clientconfig=$Config", '-build', '-cook', '-stage', '-pak', '-archive', "-archivedirectory=$Out")
 
 if ($Target -in 'Win64', 'All') {

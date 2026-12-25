@@ -5,7 +5,7 @@ namespace apex
 {
 struct RoadSample { double x, y, z, heading, curvature, s; };
 
-struct Road
+struct APEXCORE_API Road
 {
 	std::string id;
 	bool closed = true;

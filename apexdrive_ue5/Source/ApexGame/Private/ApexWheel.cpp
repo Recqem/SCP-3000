@@ -1,5 +1,6 @@
 ﻿#include "ApexWheel.h"
 #include "ApexCommon.h"
+#include "HAL/PlatformTime.h"
 
 #if PLATFORM_WINDOWS
 #include "Framework/Application/SlateApplication.h"

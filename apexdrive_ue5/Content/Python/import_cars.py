@@ -113,6 +113,8 @@ def main():
     for name in files(os.path.join(ART, "textures"), ".png"):
         import_texture(os.path.join(ART, "textures", name), os.path.splitext(name)[0])
     for car in cars:
+        if os.environ.get("APEX_ONLY_NEW") and all(LIB.does_asset_exist(f"/Game/Cars/{car}/SM_{car}_{os.path.splitext(n)[0]}") for n in files(os.path.join(cars_dir, car), ".fbx")):
+            continue
         for name in files(os.path.join(cars_dir, car), ".fbx"):
             import_mesh(os.path.join(cars_dir, car, name), car, os.path.splitext(name)[0])
         unreal.log(f"Imported {car}")

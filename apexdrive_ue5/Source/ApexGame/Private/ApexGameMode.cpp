@@ -20,6 +20,9 @@
 #include "RenderCore.h"
 #include "RenderTimer.h"
 #include "RHI.h"
+#include "RHIGlobals.h"
+
+RHI_API uint32 RHIGetGPUFrameCycles(uint32 GPUIndex); // заголовок с этой функцией переезжал между версиями движка
 
 AApexGameMode::AApexGameMode()
 {

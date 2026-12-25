@@ -13,3 +13,9 @@ SourceArt/cars/
 SourceArt/textures/
 __pycache__/
 SourceArt/env/
+Build_Log.txt
+Setup_Report.txt
+Setup_Done.txt
+Content/Cars/
+Content/Env/
+Content/Materials/

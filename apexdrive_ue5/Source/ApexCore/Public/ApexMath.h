@@ -1,16 +1,18 @@
 ﻿#pragma once
 // ApexCore: чистый C++20 без заголовков движка. Тестируется отдельно (Tests/CMakeLists.txt).
 // Оси как в UE: X вперёд, Y вправо, Z вверх. Единицы СИ (метры, кг, секунды, радианы).
+#ifdef APEXCORE_API
+#include "CoreTypes.h" // сборка в Unreal: UBT пишет сюда DLLEXPORT или DLLIMPORT, а определены они здесь
+#else
+#define APEXCORE_API
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
-
-#ifndef APEXCORE_API
-#define APEXCORE_API
-#endif
 
 namespace apex
 {
