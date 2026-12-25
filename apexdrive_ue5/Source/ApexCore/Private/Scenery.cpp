@@ -196,7 +196,7 @@ std::array<double, 4> GroundLayers(const RoadNetwork& net, double x, double y)
 	const double edge = Clearance(net, x, y), ragged = 0.35 * std::sin(x * 1.9 + y * 0.7) + 0.25 * std::sin(y * 2.7 - x * 1.1);
 	const bool city = InCity(x, y);
 	const double paving = city ? 1 - SmoothStep(14, 20, edge) : 0;
-	const double gravel = (1 - paving) * (1 - SmoothStep(0.2, 1.3 + ragged, edge));
+	const double gravel = (1 - paving) * (1 - SmoothStep(0.1, 0.9 + ragged, edge));
 	const double leaves = city ? 0 : Clamp(0.15 + 1.1 * ForestDensity(x, y) + 0.25 * ragged, 0, 1) * (1 - 0.75 * gravel);
 	const double slope = Length2D(net.TerrainHeight(x + 2, y) - net.TerrainHeight(x - 2, y), net.TerrainHeight(x, y + 2) - net.TerrainHeight(x, y - 2)) / 4;
 	return {gravel, leaves, paving, SmoothStep(0.55, 0.95, slope)};

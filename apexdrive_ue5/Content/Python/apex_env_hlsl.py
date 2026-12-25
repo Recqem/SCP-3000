@@ -37,7 +37,7 @@ float across = frac(U / W * lanes);
 float rut = max(1.0 - smoothstep(0.0, 0.16, abs(across - 0.27)), 1.0 - smoothstep(0.0, 0.16, abs(across - 0.73)));
 float3 c = lerp(A * float3(0.62, 0.60, 0.58), B * float3(0.50, 0.50, 0.52), K.y * 0.7);
 c = c * (0.80 + 0.40 * Noise) * (1.0 - 0.16 * rut);
-c = c * (1.0 - 0.55 * K.x);
+c = c * (1.0 - 0.34 * K.x);
 c = lerp(c, float3(0.62, 0.61, 0.57) * (0.72 + 0.5 * A.x), Paint);
 float dust = 1.0 - smoothstep(0.1, 1.5, min(U, W - U) + (Noise - 0.5) * 1.2);
 c = lerp(c, c * 0.6 + G * float3(0.17, 0.14, 0.10), dust * 0.6);
@@ -63,12 +63,14 @@ return normalize(float3((n.x + NK.x * 0.9 * (1.0 - Edge)) * flat_ + Ripple.x, (n
 # V — цвет вершины: гравий, листва, мощение (доля скалы — отдельно, в альфе). Возвращает резкие границы слоёв.
 GROUND_WEIGHTS = """
 float gravel = smoothstep(0.30, 0.62, V.x + (N1 - 0.5) * 0.9);
-float litter = smoothstep(0.55, 0.95, V.y * 0.80 + (N1 - 0.5) * 1.1 + (LeafLum - 0.28) * 1.4) * (1.0 - 0.85 * gravel);
+float litter = smoothstep(0.62, 1.00, V.y * 0.80 + (N1 - 0.5) * 1.1 + (LeafLum - 0.28) * 1.4) * (1.0 - 0.85 * gravel);
 return float3(gravel, litter, smoothstep(0.45, 0.55, V.z));
 """
 
+# Скан травы бурый: берём его рисунок, а цвет задаём зелёный.
 GROUND_COLOR = """
-float3 grass = Grass * lerp(float3(0.24, 0.52, 0.27), float3(0.50, 0.68, 0.45), smoothstep(0.45, 0.85, N2)) * (0.75 + 0.5 * N1);
+float lum = Grass.x * 0.3 + Grass.y * 0.6 + Grass.z * 0.1;
+float3 grass = lerp(lum * float3(0.42, 0.72, 0.16), Grass * float3(0.55, 0.66, 0.40), 0.35 * smoothstep(0.45, 0.85, N2)) * (0.75 + 0.5 * N1);
 float3 c = lerp(grass, Leaves * float3(1.15, 0.92, 0.62), M.y);
 c = lerp(c, Gravel * float3(0.44, 0.37, 0.28), M.x);
 c = lerp(c, Rock, smoothstep(0.35, 0.65, RockW + (N1 - 0.5) * 0.6));

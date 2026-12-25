@@ -35,8 +35,8 @@ def cracks(cells, width, warp):
 
 where, fine = noise(((.06, 1), (.02, .4))), noise(((.05, 1), (.015, .5)))
 wide = .006 + .010 * noise(((.01, 1),))
-crack = cracks(14, wide, .16) * np.clip((where - .42) * 9, 0, 1)                         # длинные трещины
-crack = np.maximum(crack, cracks(420, wide * .8, .035) * np.clip((fine - .83) * 14, 0, 1))  # «крокодиловая кожа»
+crack = cracks(14, wide * .55, .16) * np.clip((where - .52) * 7, 0, 1)                         # длинные трещины
+crack = np.maximum(crack, cracks(420, wide * .6, .035) * np.clip((fine - .83) * 14, 0, 1))  # «крокодиловая кожа»
 im = Image.new("L", (N, N))
 d = ImageDraw.Draw(im)
 for cx, cy, w, h in ((.23, .30, .045, .030), (.71, .62, .028, .085), (.52, .91, .060, .022), (.88, .15, .024, .034)):

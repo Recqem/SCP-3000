@@ -241,16 +241,16 @@ def build(name, shapes):
 def turf(variant):
     """Кочка травы радиусом около полуметра: изогнутые травинки разной длины, часть сухих (цвет вершин B)."""
     g, rng = Geo(), np.random.default_rng(500 + variant)
-    m = (420, 330, 220)[variant]
-    r, a = .62 * np.sqrt(rng.random(m)), rng.uniform(0, 6.283, m)
+    m = (900, 700, 420)[variant]
+    r, a = .72 * np.sqrt(rng.random(m)), rng.uniform(0, 6.283, m)
     root = np.stack([np.cos(a) * r, np.sin(a) * r, np.full(m, -.03)], 1)
-    h = (.13, .19, .30)[variant] * rng.uniform(.5, 1.3, m) * (1.1 - r)
+    h = (.13, .19, .30)[variant] * rng.uniform(.5, 1.3, m) * (1.12 - .8 * r)
     yaw = rng.uniform(0, 6.283, m)
     lean = np.stack([np.cos(yaw), np.sin(yaw), np.zeros(m)], 1) + root * (.6, .6, 0)
     side = np.stack([-np.sin(yaw), np.cos(yaw), np.zeros(m)], 1)
-    bow, w = rng.uniform(.15, .75, m), rng.uniform(.003, .0058, m)
+    bow, w = rng.uniform(.15, .75, m), rng.uniform(.0035, .0068, m)
     V, C = [], []
-    dry = (rng.random(m) < (.10, .22, .45)[variant]) * rng.uniform(.4, 1, m)
+    dry = (rng.random(m) < (.06, .14, .35)[variant]) * rng.uniform(.4, 1, m)
     for f, k in ((0, 1), (.38, .95), (.72, .62), (1, 0)):
         c = root + lean * (bow * h * f ** 1.8)[:, None] + np.outer(h * (f - .25 * bow * f ** 2), (0, 0, 1))
         for s in ((-1, 1) if k else (0,)):

@@ -6,7 +6,7 @@ ENV = {
     "BarkOak": dict(tex="bark_brown_02", tile=1, kind="bark", tint=(.95, .88, .80)),
     "BarkBirch": dict(tex="bark_platanus", tile=1, kind="bark", tint=(1.25, 1.22, 1.15)),
     "Leaves": dict(tex="Leaves", tile=1, kind="leaf", tint=(1, 1, 1), rough=.55),
-    "Turf": dict(color=(.11, .185, .035), dry=(.30, .23, .085), rough=.6, kind="turf"),
+    "Turf": dict(color=(.125, .205, .035), dry=(.30, .23, .085), rough=.6, kind="turf"),
     "Stone": dict(tex="yellow_stone_wall", tile=1, kind="solid", tint=(.92, .86, .76)),
     "StoneDark": dict(tex="stacked_stone_wall", tile=1, kind="solid", tint=(1.55, 1.85, 2.1)),
     "Ashlar": dict(tex="rustic_stone_wall", tile=1, kind="solid", tint=(1.25, 1.12, .92)),
