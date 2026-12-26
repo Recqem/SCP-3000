@@ -342,12 +342,15 @@ def sky(path, turn=0.0, strength=1.0, sun=None):
         s.collection.objects.link(o)
 
 
-def shot(path, pos, at, lens, size, samples, blur=0.0, exposure=0.0, look="AgX - Medium High Contrast"):
+def shot(path, pos, at, lens, size, samples, blur=0.0, exposure=0.0, look="AgX - Medium High Contrast", focus=0, fstop=0, shift=(0, 0)):
     from mathutils import Vector
     s = bpy.context.scene
     s.view_settings.view_transform, s.view_settings.look, s.view_settings.exposure = "AgX", look, exposure
     cam = bpy.data.cameras.new("Cam")
     cam.lens, cam.clip_start, cam.clip_end = lens, .05, 5000
+    cam.shift_x, cam.shift_y = shift
+    if fstop:
+        cam.dof.use_dof, cam.dof.focus_distance, cam.dof.aperture_fstop = True, focus or (Vector(at) - Vector(pos)).length, fstop
     o = bpy.data.objects.new("Cam", cam)
     o.location, o.rotation_euler = pos, (Vector(at) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
     s.collection.objects.link(o)

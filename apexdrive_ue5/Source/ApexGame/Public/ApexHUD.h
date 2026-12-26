@@ -1,49 +1,47 @@
 ﻿#pragma once
 #include "CoreMinimal.h"
-#include "ApexSettings.h"
 #include "GameFramework/HUD.h"
+#include "Ui.h"
+#include <memory>
 #include "ApexHUD.generated.h"
 
 class AApexController;
-class AApexGameMode;
+class ACameraActor;
+class UApexUIAudio;
+class UApexUIWidget;
+class FApexBridge;
 
-enum class EApexPage : uint8 { None, Main, Race, Garage, Tuning, Suspension, Paint, Graphics, Controls, Keys, Pause };
-
-// Приборы и все меню рисуются кодом: ассеты UMG не нужны.
+// Связывает интерфейс из ApexCore (apex::ui::Ui) с игрой: собирает ввод и данные, выполняет действия, ведёт камеру сцены.
 UCLASS()
 class APEXGAME_API AApexHUD : public AHUD
 {
 	GENERATED_BODY()
 public:
-	virtual void DrawHUD() override;
-	bool IsMenuOpen() const { return Page != EApexPage::None; }
+	void Frame(AApexController& Controller); // раз в кадр из контроллера, работает и на паузе
+	bool Playing() const;                    // ввод идёт в машину
+	bool HasContent() const { return bContent; }
 	void OpenPause();
-	void HandleInput(AApexController& Input);
+	void Launch(const apex::EventSetup& Setup);
+	void Say(const char* Key, apex::UiSound Sound = apex::UiSound::None);
+	void Leave(apex::ui::StageKind Stage, apex::ui::Screen To, const char* Key, const std::string& Extra = "");
+	void Hit(apex::UiSound Sound);
+	void UpdateMix();
+	bool HasPicture(const std::string& Name) const;
 
 private:
-	struct FItem
-	{
-		FString Label, Value;
-		TFunction<void()> Activate;
-		TFunction<void(int32)> Change; // -1 / +1
-	};
-	void Open(EApexPage Next);
-	void Back();
-	TArray<FItem> BuildPage(FString& Title);
-	void DrawMenu();
-	void DrawRace();
-	void DrawPerformance();
-	void DrawMinimap(float X, float Y, float Size);
-	void Text(const FString& Value, float X, float Y, float Size, const FLinearColor& Color = FLinearColor::White, bool bCentre = false);
-	AApexGameMode* Game() const;
-	UApexSettings* Settings() const;
+	void Prepare(AApexController& Controller);
+	void ReadInput(AApexController& Controller, float DeltaSeconds, apex::ui::Input& Out);
+	void Aim(AApexController& Controller, bool bStage);
 
-	EApexPage Page = EApexPage::Main;
-	int32 Selected = 0;
-	bool bShowPerformance = true;
-	float Scale = 1;
-	TArray<FBox2D> Rects;
-	int32 RoadChoice = 0, Laps = 3, Opponents = 5, Difficulty = 1;
-	FApexVideoMemory Memory;
-	double MemoryStamp = 0;
+	UPROPERTY() TObjectPtr<UApexUIWidget> Widget;
+	UPROPERTY() TObjectPtr<UApexUIAudio> Sounds;
+	UPROPERTY() TObjectPtr<ACameraActor> StageCamera;
+	std::shared_ptr<FApexBridge> Bridge;
+	bool bContent = false, bStageView = false, bMenuPause = false, bMusic = false;
+	double Stamp = 0;
+	apex::ui::P2 Mouse;
+	bool bMouseDown = false;
+	int32 HeldX = 0, HeldY = 0;
+	float RepeatX = 0, RepeatY = 0;
+	float LampLevel = -1;
 };

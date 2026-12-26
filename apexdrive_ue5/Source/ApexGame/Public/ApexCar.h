@@ -29,6 +29,7 @@ class APEXGAME_API UApexEngineAudio : public USynthComponent
 public:
 	void Setup(const apex::CarSpec& Car); // новая машина: холодный запуск
 	void Listen(const apex::SoundInput& Input);
+	void Crank(); // завести заново
 protected:
 	virtual bool Init(int32& SampleRate) override;
 	virtual int32 OnGenerateAudio(float* OutAudio, int32 NumSamples) override;
@@ -52,12 +53,24 @@ public:
 	void Configure(const apex::CarSpec& Spec, const apex::OwnedCar& Setup, AApexWorld* InWorld);
 	void ApplyPaint(const apex::OwnedCar& Setup);
 	void PlaceOnRoad(int32 Road, double S, double Lateral);
+	void Place(const FTransform& Pose); // поставить неподвижно
+	double RideHeight() const { return Sim.RestRideHeight(); }
+	double AxleOffset() const { return Sim.car.wheelbase * (0.5 - Sim.car.frontWeight); } // середина базы впереди центра масс, м
+	FTransform GroundFrame() const; // начало на земле посередине базы: в этих осях заданы ракурсы меню
+	FVector DriverEye() const;
 	void Repair();
 	void SetReplayPose(const apex::ReplayFrame& Frame);
 	void EndReplay();
 	void NextCamera();
-	void ToggleHeadlights();
+	void ToggleHeadlights() { SetLamps(LampLevel > 0.5f ? 0.f : 1.f); }
+	void SetLamps(float Level); // 0..1
+	bool LightsOn() const { return LampLevel > 0.5f; }
 	void ToggleDoors(); // двери, капот и багажник, только на месте
+	void CloseDoors();
+	bool DoorsOpen() const;
+	void SetEngine(bool bOn);
+	bool EngineOn() const { return bEngine; }
+	void SetVolume(float Volume);
 	void SetPlayerDriven(bool bPlayer);
 
 	double SpeedMs() const { return LocalVelocity.x; }
@@ -100,6 +113,8 @@ private:
 	apex::BodyMesh Pristine, Mesh;
 	apex::Vec3 LocalVelocity;
 	int32 CameraMode = 0;
+	float LampLevel = 0;
+	bool bEngine = false;
 	bool bCrashed = false;
 	bool bReplaying = false;
 	double LastDent = -1;

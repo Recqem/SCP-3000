@@ -10,6 +10,7 @@
 	"Plugins": [
 		{ "Name": "ProceduralMeshComponent", "Enabled": true },
 		{ "Name": "Niagara", "Enabled": true },
+		{ "Name": "CommonUI", "Enabled": true },
 		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
 		{ "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] },
 		{ "Name": "DLSS", "Enabled": true, "Optional": true, "PlatformAllowList": [ "Win64" ] },

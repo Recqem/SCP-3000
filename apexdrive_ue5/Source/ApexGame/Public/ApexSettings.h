@@ -5,6 +5,7 @@
 #include "GraphicsProfiles.h"
 #include "InputCoreTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "Ui.h"
 #include "VehicleSim.h"
 #include "ApexSettings.generated.h"
 
@@ -44,6 +45,13 @@ public:
 	UPROPERTY() TArray<bool> Assists;
 	UPROPERTY() float FfbStrength = 0.7f;
 	UPROPERTY() bool bInvertWheelForce = false;
+	UPROPERTY() TArray<float> Sliders;    // громкости (4), размер HUD, мёртвая зона
+	UPROPERTY() TArray<bool> Switches;    // english, mph, hud, minimap, performance, motion, glass, started
+	UPROPERTY() int32 Traffic = 70;
+	UPROPERTY() int32 LoadingArt = 0;
+	UPROPERTY() FString LastRoad;
+	UPROPERTY() double LastS = 60;
+	UPROPERTY() TArray<int32> CareerStars;
 };
 
 // Профиль игрока, графика, управление. Живёт весь сеанс.
@@ -61,10 +69,11 @@ public:
 	void ResetKeys();
 	bool Rebind(EApexAction Action, const FKey& Key); // клавиатура и геймпад — отдельные слоты
 	const FKey& GetKey(EApexAction Action, bool bGamepad) const { return Keys[int32(Action) * 2 + (bGamepad ? 1 : 0)]; }
-	static FString ActionName(EApexAction Action);
 	apex::OwnedCar& CurrentCar() { return Profile.cars[Profile.current]; }
 
 	apex::Profile Profile;
+	apex::CareerState Career;
+	apex::ui::Prefs Prefs;
 	apex::GraphicsSettings Graphics;
 	apex::GpuCaps Caps;
 	apex::Quality LastProfile = apex::Quality::High;
@@ -72,7 +81,7 @@ public:
 	TArray<FKey> Keys;
 	float FfbStrength = 0.7f;
 	bool bInvertWheelForce = false;
-	TArray<FString> Notes;        // что было урезано и почему
+	std::vector<std::string> Notes; // что было урезано и почему, ключи для текста
 	TArray<FString> MissingCVars; // переменные, которых нет в этой версии движка
 
 private:

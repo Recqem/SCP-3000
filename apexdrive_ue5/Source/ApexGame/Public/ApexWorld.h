@@ -1,8 +1,10 @@
 ﻿#pragma once
+#include "Async/Future.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "RoadNetwork.h"
 #include "Racing.h"
+#include <memory>
 #include "ApexWorld.generated.h"
 
 class AApexSurface;
@@ -29,10 +31,15 @@ class APEXGAME_API AApexWorld : public AActor
 public:
 	AApexWorld();
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
-	void Build();
+	// Шаги загрузки: 1 — готово, 0 — позвать в следующем кадре, -1 — ошибка.
+	int32 BuildTerrain();
+	int32 BuildRoads();
+	int32 Scatter();
+	int32 BuildSurface();
 	void SetTraffic(int32 Count);
-	void SetWeather(double InRain) { TargetRain = InRain; }
+	void SetWeather(double InRain, bool bNow = false) { TargetRain = InRain; if (bNow) { Rain = InRain; Wetness = InRain > 0.05 ? 0.9 : 0.0; } }
 	FTransform RoadPose(int32 Road, double S, double Lateral, double Height) const;
 	double GripAt(const FVector& Location) const { return Net.GripAt(Location.X * 0.01, Location.Y * 0.01, Wetness); }
 	const apex::RacingLine& Line(int32 Road, const apex::CarSpec& Car);
@@ -49,9 +56,10 @@ public:
 	double HoursPerSecond = 24.0 / 1800.0; // сутки за 30 минут
 
 private:
-	void BuildTerrain();
-	void BuildRoads();
-	void Scatter();
+	struct FBuild; // данные между кадрами загрузки
+	void SetSky();
+	void AddRails(int32 Road);
+	void AddProps(int32 Key, TArray<FTransform>& Places);
 	static void SetLook(FPostProcessSettings& P);
 	void AddGround(const apex::GroundMesh& Data, UMaterialInstanceDynamic* Material, bool bRoad);
 	// nullptr, если модели нет и заменить её нечем
@@ -68,9 +76,12 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GroundMaterial;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Meshes;
 	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Instances;
+	UPROPERTY() TObjectPtr<UHierarchicalInstancedStaticMeshComponent> Rails;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TrafficCars;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> WetMaterials;
 
+	std::shared_ptr<FBuild> Work;
+	TFuture<void> Job; // тяжёлый счёт в пуле потоков, чтобы экран загрузки не замирал
 	TMap<int32, std::vector<double>> OffsetCache;
 	TMap<FString, apex::RacingLine> LineCache;
 	double TargetRain = 0, TrafficLift = 0;

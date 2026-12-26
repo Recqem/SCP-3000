@@ -41,6 +41,13 @@ void UApexEngineAudio::Setup(const apex::CarSpec& Car)
 	Sound.ColdStart();
 }
 
+void UApexEngineAudio::Crank()
+{
+	FScopeLock Hold(&Lock);
+	Sound.Setup(Spec, Rate);
+	Sound.ColdStart();
+}
+
 void UApexEngineAudio::Listen(const apex::SoundInput& Input)
 {
 	FScopeLock Hold(&Lock);
@@ -206,13 +213,21 @@ void AApexCar::UploadBody(bool bCreate)
 void AApexCar::PlaceOnRoad(int32 Road, double S, double Lateral)
 {
 	if (!World) { return; }
-	const FTransform Pose = World->RoadPose(Road, S, Lateral, Sim.RestRideHeight() + 0.05);
+	Place(World->RoadPose(Road, S, Lateral, Sim.RestRideHeight() + 0.05));
+}
+
+void AApexCar::Place(const FTransform& Pose)
+{
 	SetActorTransform(Pose, false, nullptr, ETeleportType::ResetPhysics);
 	Box->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Box->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
 	Sim.Reset();
 	LocalVelocity = apex::Vec3();
 }
+
+FTransform AApexCar::GroundFrame() const { return Model->GetComponentTransform(); }
+
+FVector AApexCar::DriverEye() const { return Model->HasCockpit() ? Model->Eye() : FVector(0, -Sim.car.width * 22, Sim.car.height * 78); }
 
 void AApexCar::Repair()
 {
@@ -391,12 +406,25 @@ void AApexCar::SetCamera(int32 Mode)
 	Camera->SetFieldOfView(bChase || bCockpit ? 78.f : 88.f);
 }
 
-void AApexCar::ToggleHeadlights()
+void AApexCar::SetLamps(float Level)
 {
-	const bool bOn = !Lamps[0]->IsVisible();
-	for (USpotLightComponent* Lamp : Lamps) { Lamp->SetVisibility(bOn); }
-	Model->SetHeadlights(bOn);
+	LampLevel = Level;
+	for (USpotLightComponent* Lamp : Lamps) { Lamp->SetVisibility(Level > 0.02f); Lamp->SetIntensity(18000.f * Level); }
+	Model->SetHeadlights(Level);
 }
+
+void AApexCar::SetEngine(bool bOn)
+{
+	if (bOn == bEngine) { return; }
+	bEngine = bOn;
+	if (bOn) { Audio->Crank(); Audio->Start(); } else { Audio->Stop(); }
+}
+
+void AApexCar::SetVolume(float Volume) { Audio->SetVolumeMultiplier(FMath::Max(0.001f, Volume)); }
+
+void AApexCar::CloseDoors() { Model->CloseDoors(); }
+
+bool AApexCar::DoorsOpen() const { return Model->DoorsOpen(); }
 
 void AApexCar::ToggleDoors()
 {
@@ -405,7 +433,7 @@ void AApexCar::ToggleDoors()
 
 void AApexCar::SetPlayerDriven(bool bPlayer)
 {
-	if (bPlayer) { Audio->Start(); } else { Audio->Stop(); }
+	SetEngine(bPlayer);
 	for (USpotLightComponent* Lamp : Lamps) { Lamp->SetCastShadows(bPlayer); }
 }
 

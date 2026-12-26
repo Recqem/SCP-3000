@@ -95,7 +95,11 @@ std::vector<SceneryItem> BuildScenery(const RoadNetwork& net)
 			if (Clearance(net, x, y) < 17.5) continue;
 			const double centre = 1 - Clamp(Length2D(x + 600, y + 420) / 520, 0, 1);
 			const int variant = centre > 0.55 ? 2 + rng.Pick(2) : rng.Pick(2);
-			put(Prop::Block, variant, x, y, kPi / 2 * rng.Pick(4), 1, 1, 0.3);
+			const double yaw = kPi / 2 * rng.Pick(4), z = net.TerrainHeight(x, y);
+			double lo = z, hi = z; // цоколь уходит в землю на 2 м: на склоне дом опускается до нижнего угла, на крутом не ставится
+			for (int k = 0; k < 4; ++k) { const double g = net.TerrainHeight(x + (k & 1 ? 11 : -11), y + (k & 2 ? 11 : -11)); lo = std::min(lo, g); hi = std::max(hi, g); }
+			if (hi - lo > 4.5) continue;
+			put(Prop::Block, variant, x, y, yaw, 1, 1, std::max(0.3, z - lo - 1.8));
 			used.Add(x, y, 12);
 		}
 

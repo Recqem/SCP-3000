@@ -10,8 +10,11 @@ file(GLOB CORE_SRC ${CORE}/Private/*.cpp)
 list(FILTER CORE_SRC EXCLUDE REGEX "ApexCoreModule.cpp$") # только для UE
 add_executable(apexcore_tests test_main.cpp ${CORE_SRC})
 target_include_directories(apexcore_tests PRIVATE ${CORE}/Public)
+target_compile_definitions(apexcore_tests PRIVATE APEX_CONTENT="${CMAKE_CURRENT_SOURCE_DIR}/../Content")
 add_executable(dump_slice dump_slice.cpp ${CORE_SRC}) # кусок мира для рендера в Blender
 target_include_directories(dump_slice PRIVATE ${CORE}/Public)
+add_executable(dump_stage dump_stage.cpp ${CORE_SRC}) # гараж и ракурсы меню для рендеров
+target_include_directories(dump_stage PRIVATE ${CORE}/Public)
 if(MSVC)
   target_compile_options(apexcore_tests PRIVATE /W4 /utf-8)
 else()
@@ -25,3 +28,11 @@ foreach(CASE ${CASES})
   string(REGEX REPLACE "{\"([a-z_]+)\", Test" "\\1" NAME "${CASE}")
   add_test(NAME ${NAME} COMMAND apexcore_tests ${NAME})
 endforeach()
+# Снимки интерфейса: cmake -DAPEX_STB=<папка с stb_image.h и stb_image_write.h>
+if(APEX_STB)
+  find_package(Freetype REQUIRED)
+  add_executable(ui_shots ui/shots.cpp ${CORE_SRC})
+  target_include_directories(ui_shots PRIVATE ${CORE}/Public ${APEX_STB})
+  target_link_libraries(ui_shots PRIVATE Freetype::Freetype)
+  target_compile_options(ui_shots PRIVATE -O2)
+endif()

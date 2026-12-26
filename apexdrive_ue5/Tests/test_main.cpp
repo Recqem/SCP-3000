@@ -1,4 +1,5 @@
 ﻿// Тесты ядра ApexCore без движка. Твёрдое тело интегрируется здесь; в игре это делает Chaos.
+#include "ui/MockHost.h"
 #include "CarRig.h"
 #include "CarState.h"
 #include "EngineSound.h"
@@ -726,12 +727,14 @@ static void TestScenery()
 		static const std::map<Prop, double> need = {{Prop::Tree, 5.1}, {Prop::House, 12.9}, {Prop::Wall, 3.2}, {Prop::Fence, 3.2}, {Prop::Rock, 8.9}, {Prop::Stone, 2.3}, {Prop::Bush, 4.2}, {Prop::Block, 17.4}, {Prop::Grass, .6}, {Prop::Fern, 4}, {Prop::LeafPile, -.5}, {Prop::Log, 8.9}, {Prop::Sapling, 8.9}};
 		onRoad += clear < need.at(i.prop);
 		wet += Length2D(i.x - net.kLakeX, i.y - net.kLakeY) < net.kLakeRadius;
-		floating += std::abs(i.z - net.TerrainHeight(i.x, i.y)) > 1.2;
+		floating += std::abs(i.z - net.TerrainHeight(i.x, i.y)) > (i.prop == Prop::Block ? 3.5 : 1.2); // городской дом на склоне стоит цоколем в земле
 		bad += i.variant < 0 || i.variant >= PropVariants(i.prop) || i.scale < .2 || i.scale > 2.5 || !std::isfinite(i.x + i.y + i.z + i.yaw + i.pitch);
 	}
 	EXPECT(!onRoad && !wet && !floating && !bad, "дорога %d, озеро %d, в воздухе %d, ошибки %d", onRoad, wet, floating, bad);
 	for (int p = 0; p < kProps; ++p) std::printf("  %s %d;", PropName(Prop(p)), count[Prop(p)]);
 	std::printf("\n");
+	for (const SceneryItem& i : items)
+		if (i.prop == Prop::Block) for (int k = 0; k < 4; ++k) EXPECT(i.z - 2 < net.TerrainHeight(i.x + (k & 1 ? 11 : -11), i.y + (k & 2 ? 11 : -11)), "дом висит над склоном %.0f %.0f", i.x, i.y);
 	EXPECT(count[Prop::Tree] > 12000 && count[Prop::House] > 40 && count[Prop::Wall] > 400 && count[Prop::Fence] > 400 && count[Prop::Block] > 60, "мир пустоват");
 	const auto again = BuildScenery(net);
 	EXPECT(again.size() == items.size() && again.back().x == items.back().x, "расстановка меняется от запуска к запуску");
@@ -806,13 +809,282 @@ static void TestSpray()
 	EXPECT(f.Count(SprayField::Water) + f.Count(SprayField::Dust) + f.Count(SprayField::Leaf) == 0, "частицы не исчезли");
 }
 
+// ---------- Интерфейс ----------
+
+static const RoadNetwork& Net() { static const RoadNetwork net; return net; }
+
+static void TestCareer()
+{
+	const auto& all = CareerEvents();
+	CareerState c;
+	EXPECT(NextEvent(c) == 0 && Unlocked(c, 0) && !Unlocked(c, int(all.size()) - 1) && !Unlocked(c, -1) && !Unlocked(c, 99), "начало карьеры");
+	int money = 0;
+	for (int step = 0; NextEvent(c) >= 0 && step < 50; ++step) money += Award(c, NextEvent(c), 3);
+	int total = 0;
+	for (const auto& e : all) { total += e.bonus; EXPECT(Net().Find(e.setup.road) >= 0, "нет дороги %s", e.setup.road.c_str()); }
+	EXPECT(NextEvent(c) == -1 && c.Total() == int(all.size()) * 3 && money == total, "карьера проходится до конца, премии %d из %d", money, total);
+	EXPECT(Award(c, 0, 3) == 0 && Award(c, 0, 1) == 0 && c.Stars(0) == 3, "премия один раз, звёзды не убывают");
+	// Одной звезды за каждое открытое событие хватает, чтобы карьера не встала намертво: иначе игрок заперт.
+	CareerState two;
+	for (int round = 0; round < 3; ++round) for (int i = 0; i < int(all.size()); ++i) if (Unlocked(two, i)) Award(two, i, 3);
+	EXPECT(Unlocked(two, int(all.size()) - 1), "финал открывается");
+	EXPECT(StarsForPlace(1, 6) == 3 && StarsForPlace(2, 6) == 2 && StarsForPlace(6, 6) == 0 && StarsForScore(100, 100) == 3 && StarsForScore(0, 100) == 0, "звёзды");
+}
+
+static void TestFacts()
+{
+	for (const CarSpec& car : Catalog())
+	{
+		const CarFacts f = Facts(car);
+		EXPECT(f.hp > 60 && f.to100 > 1.5 && f.to100 < 15 && f.vmax > 140 && f.vmax < 460 && f.grip > .7, "%s: %.0f л.с., %.1f с, %.0f км/ч", car.id.c_str(), f.hp, f.to100, f.vmax);
+		const double real = ZeroToHundred(car, 120);
+		EXPECT(std::abs(f.to100 - real) < std::max(.5, real * .2), "%s: разгон в карточке %.1f, на дороге %.1f", car.id.c_str(), f.to100, real);
+	}
+	CarSpec m5 = *FindCar("m5f90"); Tuning t; t.engine = 3; t.weight = 3;
+	EXPECT(Facts(ApplyTuning(m5, t)).to100 < Facts(m5).to100 && BrandOf(m5) == "BMW" && BrandOf(*FindCar("e63s")) == "Mercedes", "тюнинг и марка");
+}
+
+static void TestRoute()
+{
+	const RoutePlanner planner(Net());
+	for (const Road& a : Net().Roads()) for (const Road& b : Net().Roads())
+	{
+		const RoadSample p = a.At(a.length * .3), q = b.At(b.length * .7);
+		auto path = planner.Plan(p.x, p.y, q.x, q.y);
+		EXPECT(path.size() > 1, "нет пути %s - %s", a.id.c_str(), b.id.c_str());
+		if (path.size() < 2) continue;
+		double gap = 0;
+		for (size_t i = 1; i < path.size(); ++i) gap = std::max(gap, Length(path[i] - path[i - 1]));
+		EXPECT(gap < 90, "%s - %s: разрыв %.0f м", a.id.c_str(), b.id.c_str(), gap);
+		EXPECT(Length2D(path.back().x - q.x, path.back().y - q.y) < 40, "путь не доходит до цели");
+	}
+	const RoadSample p = Net().Roads()[0].At(10), q = Net().Roads()[0].At(400);
+	auto path = planner.Plan(p.x, p.y, q.x, q.y);
+	const double before = RoutePlanner::LengthOf(path);
+	const RoadSample m = Net().Roads()[0].At(200);
+	EXPECT(RoutePlanner::Trim(path, m.x, m.y) && RoutePlanner::LengthOf(path) < before - 100, "пройденное убирается");
+	EXPECT(!RoutePlanner::Trim(path, m.x + 5000, m.y), "ушли с маршрута");
+}
+
+static void TestStage()
+{
+	const auto parts = GarageParts();
+	EXPECT(parts.size() > 40 && GarageLamps().size() >= 4, "гараж пуст");
+	for (const auto& p : parts) EXPECT(p.size.x > 0 && p.size.y > 0 && p.size.z > 0 && std::isfinite(p.pos.x + p.pos.y + p.pos.z), "размер детали гаража");
+	for (const char* id : {"m5f90", "rs6c8", "e63s"})
+		for (double t = 0; t < kShowSeconds; t += .1)
+		{
+			const CameraPose a = MenuShot(t, *FindCar(id)), b = MenuShot(t + .1, *FindCar(id));
+			EXPECT(a.eye.z > .1 && Length(a.eye - a.target) > .5 && a.fov > 5 && a.fov < 90, "камера меню t=%.1f", t);
+			if (int(t / kShotSeconds) == int((t + .1) / kShotSeconds)) EXPECT(Length(a.eye - b.eye) < .12, "камера дёрнулась t=%.1f", t);
+			EXPECT(MenuFade(t) >= 0 && MenuFade(t) <= 1, "затемнение");
+		}
+	EXPECT(MenuFade(kShotSeconds) > .95 && MenuFade(kShotSeconds * .5) == 0 && LampRamp(-1) == 0 && LampRamp(5) == 1, "стыки ракурсов и фары");
+	Orbit o;
+	for (int i = 0; i < 2000; ++i)
+	{
+		o.Turn(7, i % 200 < 100 ? 2 : -2); o.Zoom(i % 300 < 150 ? .97 : 1.03); o.Step(1 / 60.);
+		for (const char* id : {"m5f90", "g63"}) { const CarSpec* c = FindCar(id); if (!c) continue; const Vec3 e = OrbitShot(o, *c, {0, .4, 1.1}).eye; EXPECT(std::abs(e.x) < kGarageHalfX && std::abs(e.y) < kGarageHalfY && e.z > .1 && e.z < kGarageHeight, "камера вышла из гаража"); }
+	}
+}
+
+static void TestLoadQueue()
+{
+	LoadQueue q; int polls = 0, broken = 1; double last = 0; bool grows = true;
+	q.Begin(10); q.Add("a", 1, [] { return 1; }); q.Add("b", 3, [&] { return ++polls >= 5 ? 1 : 0; }); q.Add("c", 1, [&] { return broken ? -1 : 1; });
+	for (int i = 0; i < 100 && q.Status() == LoadQueue::State::Running; ++i) { q.Step(.016); grows &= q.Progress() >= last; last = q.Progress(); }
+	EXPECT(q.Status() == LoadQueue::State::Failed && q.Error() == "c" && grows && last < 1, "ошибка шага");
+	broken = 0; q.Retry(); q.Step(.016); EXPECT(q.Status() == LoadQueue::State::Done && q.Progress() == 1 && polls == 5, "повтор продолжает с места ошибки");
+	q.Begin(2); q.Add("hang", 1, [] { return 0; });
+	int frames = 0; while (q.Status() == LoadQueue::State::Running && frames < 10000) { q.Step(.016); ++frames; }
+	EXPECT(q.Status() == LoadQueue::State::Failed && q.Error() == "timeout" && frames < 200, "зависший шаг обрывается, кадров %d", frames);
+}
+
+static void TestUiSound()
+{
+	UiSynth s; s.Setup(48000); s.Volumes(1, 1); s.Music(true);
+	for (int i = 1; i <= int(UiSound::Go); ++i) s.Play(UiSound(i));
+	std::vector<float> buf(48000 * 6); s.Render(buf.data(), int(buf.size()));
+	double power = 0; float peak = 0; for (float x : buf) { peak = std::max(peak, std::abs(x)); power += x * x; EXPECT(std::isfinite(x), "NaN в звуке"); }
+	EXPECT(peak <= 1 && power / double(buf.size()) > 1e-5, "громкость: пик %.2f", double(peak));
+	UiSynth quiet; quiet.Setup(48000); quiet.Volumes(1, 1); quiet.Render(buf.data(), 48000);
+	peak = 0; for (int i = 0; i < 48000; ++i) peak = std::max(peak, std::abs(buf[size_t(i)]));
+	EXPECT(peak < 1e-4f, "без музыки и кнопок должно быть тихо");
+}
+
+using namespace apex::ui;
+
+struct UiBench
+{
+	MockGame game{Net()};
+	Ui ui{game};
+	float aspect = 16.f / 9;
+	explicit UiBench(float ratio = 16.f / 9) : aspect(ratio)
+	{
+		static const std::string ru = ReadAll(APEX_CONTENT "/UI/Text/ru.txt"), en = ReadAll(APEX_CONTENT "/UI/Text/en.txt");
+		ui.LoadLanguage(false, ru); ui.LoadLanguage(true, en);
+		ui.paint.measure = [](apex::ui::Font, float size, const std::string& s) { float n = 0; for (char c : s) n += (c & 0xC0) != 0x80; return n * size * .56f; };
+		game.profile.cars["m5f90"]; game.profile.cars["rs6c8"]; game.profile.money = 5000000; game.prefs.started = true;
+		game.view.caps.hardwareRayTracing = game.view.caps.dlss = game.view.caps.fsr = game.view.caps.hdrDisplay = true;
+		Wait(3);
+	}
+	void Step(const Input& in = Input(), double dt = 1 / 30.) { ui.Frame(in, game.view, aspect, dt); }
+	void Wait(double sec, bool pad = true) { Input in; in.gamepad = pad; for (double t = 0; t < sec; t += 1 / 30.) Step(in); }
+	bool Has(const std::string& id) const { for (const Item& i : ui.Items()) if (i.id == id) return true; return false; }
+	void Click(const std::string& id) { ui.SetFocus(id); Input in; in.gamepad = in.accept = true; Step(in); Wait(.6); }
+	void Go(std::initializer_list<const char*> ids) { for (const char* id : ids) { EXPECT(Has(id), "нет кнопки %s", id); Click(id); } }
+	void MouseClick(const std::string& id)
+	{
+		Input in;
+		for (const Item& i : ui.Items()) if (i.id == id) in.mouse = {i.r.x + i.r.w * .9f, i.r.Cy()};
+		in.moved = true; Step(in); in.moved = false;
+		in.down = in.pressed = true; Step(in); in.pressed = false; Step(in);
+		in.down = false; in.released = true; Step(in); in.released = false;
+		for (int i = 0; i < 18; ++i) Step(in);
+	}
+	std::string State() const
+	{
+		std::string s = std::to_string(int(ui.Current())) + "/" + std::to_string(int(ui.CurrentTab())) + (ui.DialogOpen() ? "d" : "") + std::to_string(game.log.size()) + (ui.orbit.inside ? "i" : "") + std::to_string(ui.Route().size());
+		for (const DrawCmd& c : ui.paint.list.commands) if (c.kind == DrawCmd::Kind::Text) s += "|" + c.text;
+		return s;
+	}
+};
+
+struct Place { const char* name; std::vector<const char*> path; };
+static std::vector<Place> UiPlaces()
+{
+	return {{"меню", {}}, {"новая игра", {"main.new"}}, {"карьера", {"main.career"}}, {"быстрая гонка", {"main.career", "career.quick"}}, {"свободная езда", {"main.free"}}, {"гараж", {"main.garage"}}, {"салон машины", {"main.garage", "garage.seat"}},
+		{"покраска", {"main.garage", "garage.paint"}}, {"тюнинг", {"main.tuning"}}, {"настройка", {"main.tuning", "tune.setup"}}, {"диски", {"main.tuning", "tune.wheels"}}, {"автосалон", {"main.shop"}},
+		{"сравнение", {"main.shop", "shop.compare", "card.c63s", "shop.compare", "shop.show"}}, {"графика", {"main.settings"}}, {"экран", {"main.settings", "tab.1"}}, {"звук", {"main.settings", "tab.2"}}, {"управление", {"main.settings", "tab.3"}},
+		{"игра", {"main.settings", "tab.4"}}, {"интерфейс", {"main.settings", "tab.5"}}, {"язык", {"main.settings", "tab.6"}}, {"клавиши", {"main.settings", "tab.3", "ctl.keys"}}, {"пауза", {"main.continue", "#pause"}}, {"карта", {"main.continue", "#pause", "pause.map"}},
+		{"пауза гонки", {"main.free", "free.start", "#pause"}}, {"итоги", {"main.career", "career.rookie_cup", "#results"}}};
+}
+static void Walk(UiBench& b, const Place& p)
+{
+	for (const char* id : p.path)
+	{
+		if (std::string(id) == "#pause") { b.game.view.t.kind = std::string(p.name) == "пауза гонки" ? EventKind::Race : EventKind::FreeRoam; b.ui.OpenPause(); b.Wait(.6); }
+		else if (std::string(id) == "#results") { auto& r = b.game.view.results; r.ready = true; r.setup = CareerEvents()[0].setup; r.place = 1; r.racers = 4; r.stars = 3; r.prize = 5200; r.bonus = 4000; r.time = 83; b.Wait(2); }
+		else { EXPECT(b.Has(id), "%s: нет %s", p.name, id); b.Click(id); }
+	}
+}
+
+static void TestUi()
+{
+	std::set<std::string> missing;
+	for (const Place& p : UiPlaces())
+	{
+		UiBench b; Walk(b, p); b.Wait(1);
+		std::vector<Item> items = b.ui.Items();
+		EXPECT(!items.empty(), "%s: пустой экран", p.name);
+		// Стрелками можно дойти до каждой кнопки.
+		std::set<std::string> seen{b.ui.Focus()}; std::vector<std::string> open{b.ui.Focus()};
+		EXPECT(!b.ui.Focus().empty(), "%s: ничего не выбрано", p.name);
+		while (!open.empty())
+		{
+			const std::string from = open.back(); open.pop_back();
+			for (int d = 0; d < 4; ++d)
+			{
+				bool change = false; for (const Item& i : items) if (i.id == from) change = i.change;
+				if (change && d > 1) continue;
+				b.ui.SetFocus(from); Input in; in.gamepad = true; in.dy = d == 0 ? 1 : d == 1 ? -1 : 0; in.dx = d == 2 ? 1 : d == 3 ? -1 : 0; b.Step(in);
+				if (seen.insert(b.ui.Focus()).second) open.push_back(b.ui.Focus());
+			}
+		}
+		for (const Item& i : items) if (!b.ui.DialogOpen() || i.id.rfind("dialog.", 0) == 0) EXPECT(seen.count(i.id), "%s: стрелками не дойти до %s", p.name, i.id.c_str());
+		// Каждая доступная кнопка что-то делает, и мышью тоже.
+		for (const Item& i : items)
+		{
+			if (!i.enabled || (b.ui.DialogOpen() && i.id.rfind("dialog.", 0) != 0)) continue;
+			for (int mouse = 0; mouse < 2; ++mouse)
+			{
+				if (mouse && i.r.Bottom() > 990) continue; // ниже края списка, туда сначала листают
+				UiBench c; Walk(c, p); c.Wait(1);
+				const std::string before = c.State();
+				if (mouse) c.MouseClick(i.id); else { c.Click(i.id); }
+				bool same = c.State() == before && (mouse || c.ui.Focus() == i.id);
+				if (same) for (const char* own : {"tab.", "shop.b0", "tune.parts", "tune.setup", "tune.wheels", "own.", "wheels.", "lang."}) if (i.id.rfind(own, 0) == 0) same = false; // уже выбранное
+				if (i.change && same && !mouse) { Input in; in.gamepad = true; in.dx = -1; c.ui.SetFocus(i.id); c.Step(in); c.Wait(.3); same = c.State() == before; } // стояло на пределе
+				if (i.change && same && mouse) same = false;
+				EXPECT(!same, "%s: кнопка %s ничего не делает (%s)", p.name, i.id.c_str(), mouse ? "мышь" : "геймпад");
+				for (const auto& m : c.ui.Missing()) missing.insert(m);
+			}
+		}
+		for (const auto& m : b.ui.Missing()) missing.insert(m);
+	}
+	for (const auto& m : missing) EXPECT(false, "нет строки %s", m.c_str());
+}
+
+static void TestUiFlow()
+{
+	UiBench b;
+	// Из любого экрана «назад» приводит в меню, а игра при паузе не теряется.
+	for (const Place& p : UiPlaces())
+	{
+		UiBench c; Walk(c, p);
+		Input back; back.gamepad = back.back = true;
+		for (int i = 0; i < 8 && c.ui.Current() != Screen::Main && c.ui.Current() != Screen::Hud; ++i) { c.Step(back); c.Wait(.6); }
+		EXPECT(c.ui.Current() == Screen::Main || c.ui.Current() == Screen::Hud, "%s: назад не выводит", p.name);
+	}
+	b.Go({"main.shop", "card.c63s", "shop.buy"});
+	EXPECT(b.ui.DialogOpen() && b.ui.Focus() == "dialog.no", "покупка просит подтверждение");
+	const int before = b.game.profile.money;
+	b.Click("dialog.yes"); b.Wait(3);
+	EXPECT(b.game.profile.cars.count("c63s") == 1 && b.game.profile.money < before && b.game.profile.current == "c63s", "покупка");
+	b.game.profile.money = 0;
+	b.Go({"card.m3e46", "shop.buy"});
+	EXPECT(!b.ui.DialogOpen() && !b.game.profile.cars.count("m3e46"), "без денег не продают");
+	b.Go({"shop.test"});
+	EXPECT(b.ui.Playing() && b.game.log.back().rfind("start 5", 0) == 0 && b.game.view.shownCar == "m3e46", "тест-драйв чужой машины");
+	b.ui.OpenPause(); b.Wait(.6); EXPECT(b.ui.Current() == Screen::Pause && b.ui.Paused() && !b.ui.Playing(), "пауза");
+	b.Go({"pause.settings", "tab.5", "ui.hud"}); EXPECT(!b.game.prefs.hud, "HUD выключается");
+	Input back; back.gamepad = back.back = true; b.Step(back); b.Wait(.6); b.Step(back); b.Wait(.6);
+	EXPECT(b.ui.Playing() && b.game.log.back() == "resume", "возврат в заезд");
+	// GPS: до цели, приехали, маршрут снят.
+	const RoadSample s = Net().Roads()[size_t(Net().Find("circuit"))].At(5);
+	b.ui.SetDestination(b.game.view, s.x, s.y); EXPECT(b.ui.Route().size() > 5, "маршрут");
+	b.game.view.t.x = s.x; b.game.view.t.y = s.y; b.Wait(.2); EXPECT(b.ui.Route().empty(), "маршрут снимается на месте");
+	// Загрузка: перекрывает всё, ошибка даёт повтор, конец открывает игру.
+	b.game.view.loading.active = true; b.game.view.loading.step = "roads"; b.game.view.loading.progress = .4; b.Wait(1);
+	EXPECT(!b.ui.Playing() && b.ui.Items().empty(), "загрузка перекрывает игру");
+	b.game.view.loading.active = false; b.game.view.loading.error = "timeout"; b.Wait(.5); EXPECT(b.Has("load.retry") && b.Has("load.exit"), "ошибка загрузки");
+	b.Click("load.retry"); EXPECT(b.game.view.loading.active, "повтор загрузки");
+	b.game.view.loading.active = false; b.Wait(1.5); EXPECT(b.ui.Playing(), "игра открылась");
+	// Меню показывает все три машины по очереди.
+	UiBench m; m.Wait(kShowSeconds * 3 + 2);
+	for (const std::string& id : Ui::Featured()) EXPECT(std::count(m.game.log.begin(), m.game.log.end(), "show " + id) >= 1, "в меню не показали %s", id.c_str());
+}
+
+static void TestUiLayout()
+{
+	for (const float ratio : {16 / 10.f, 16 / 9.f, 21 / 9.f, 32 / 9.f}) for (const bool eng : {false, true}) for (const Place& p : UiPlaces())
+	{
+		UiBench b(ratio); b.game.prefs.english = eng; b.game.prefs.uiScale = 1.2f; Walk(b, p); b.Wait(1);
+		const float w = 1080 * ratio;
+		for (const Item& i : b.ui.Items())
+		{
+			EXPECT(i.r.x >= 0 && i.r.Right() <= w + 1, "%s %.2f: %s за краем %.0f..%.0f из %.0f", p.name, double(ratio), i.id.c_str(), double(i.r.x), double(i.r.Right()), double(w));
+			if (i.id.rfind("card.", 0) != 0) EXPECT(i.r.y >= 0 && i.r.Bottom() <= 1012, "%s: %s по высоте %.0f..%.0f", p.name, i.id.c_str(), double(i.r.y), double(i.r.Bottom()));
+			for (const Item& j : b.ui.Items()) if (&i < &j && i.id.rfind("card.", 0) != 0 && j.id.rfind("card.", 0) != 0 && i.id.rfind("dialog.", 0) != 0 && j.id.rfind("dialog.", 0) != 0) EXPECT(std::min(i.r.Right(), j.r.Right()) - std::max(i.r.x, j.r.x) <= 1 || std::min(i.r.Bottom(), j.r.Bottom()) - std::max(i.r.y, j.r.y) <= 1, "%s: %s и %s перекрываются", p.name, i.id.c_str(), j.id.c_str());
+		}
+		const DrawList& l = b.ui.paint.list; bool good = true;
+		for (const Vertex& q : l.vertices) good &= std::isfinite(q.x) && std::isfinite(q.y) && q.color.a >= -.001f && q.color.a <= 1.001f;
+		for (int i : l.indices) good &= i >= 0 && i < int(l.vertices.size());
+		EXPECT(good, "%s: испорченная сетка", p.name);
+	}
+	// Одни и те же ключи в обоих языках.
+	auto keys = [](const char* path) { std::set<std::string> k; std::stringstream s(ReadAll(path)); std::string l; while (std::getline(s, l)) if (!l.empty() && l[0] != '#') k.insert(l.substr(0, l.find('='))); return k; };
+	EXPECT(keys(APEX_CONTENT "/UI/Text/ru.txt") == keys(APEX_CONTENT "/UI/Text/en.txt"), "ключи языков расходятся");
+}
+
 int main(int argc, char** argv)
 {
 	const std::pair<const char*, void (*)()> tests[] = {
 		{"tire", TestTire}, {"longitudinal", TestLongitudinal}, {"framerate", TestFrameRateIndependence}, {"standstill", TestStandstillAndSlope},
 		{"cornering", TestCornering}, {"steer_ffb", TestSteerSignAndFfb}, {"manual_clutch", TestManualClutch}, {"reverse", TestReverse}, {"handbrake", TestHandbrakeDrift},
 		{"tuning", TestTuning}, {"roads", TestRoads}, {"racing_line", TestRacingLine}, {"ai", TestAI}, {"pack", TestPack}, {"race", TestRace}, {"drag", TestDrag}, {"drift", TestDrift},
-		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"scenery", TestScenery}, {"lake", TestLake}, {"grass", TestGrass}, {"skid", TestSkid}, {"rain", TestRain}, {"spray", TestSpray}, {"profile", TestProfile}, {"graphics", TestGraphics}, {"rig", TestRig}, {"suspension", TestSuspension}, {"sound", TestSound}};
+		{"traffic", TestTraffic}, {"body_damage", TestBodyAndDamage}, {"replay_bench", TestReplayAndBench}, {"scenery", TestScenery}, {"lake", TestLake}, {"grass", TestGrass}, {"skid", TestSkid}, {"rain", TestRain}, {"spray", TestSpray}, {"profile", TestProfile}, {"graphics", TestGraphics}, {"rig", TestRig}, {"suspension", TestSuspension}, {"sound", TestSound},
+		{"career", TestCareer}, {"facts", TestFacts}, {"route", TestRoute}, {"stage", TestStage}, {"load_queue", TestLoadQueue}, {"ui_sound", TestUiSound}, {"ui", TestUi}, {"ui_flow", TestUiFlow}, {"ui_layout", TestUiLayout}};
 	for (const auto& [name, fn] : tests)
 	{
 		if (argc > 1 && std::string(argv[1]) != name) continue;

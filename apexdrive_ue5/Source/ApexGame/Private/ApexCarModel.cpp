@@ -86,7 +86,7 @@ void UApexCarModel::Load(const apex::CarSpec& Car, const std::string& WheelSet, 
 		for (USceneCaptureComponent2D* Capture : Mirrors) { if (Capture) { Capture->DestroyComponent(); } }
 		Mirrors.Reset();
 		MirrorGlass.Reset();
-		SetHeadlights(bLights);
+		SetHeadlights(Lights);
 	}
 	if (LoadedWheels != Set)
 	{
@@ -142,7 +142,7 @@ void UApexCarModel::Pose(const apex::VehicleSim& Sim, float Throttle, float Brak
 		const apex::Vec3& P = Rig->pivot[i];
 		Place(FirstPart + i, FVector(P.x, P.y, P.z) * 100.0, FQuat(FVector(Turn.axis.x, Turn.axis.y, Turn.axis.z), Turn.angle));
 	}
-	Glow(TEXT("TailLamp"), Brake > 0.02f ? 6.f : bLights ? 1.4f : 0.15f);
+	Glow(TEXT("TailLamp"), Brake > 0.02f ? 6.f : 0.15f + 1.25f * Lights);
 	if (UMaterialInstanceDynamic* Cluster = Slots.FindRef(TEXT("Cluster")))
 	{
 		Cluster->SetScalarParameterValue(TEXT("Speed"), float(FMath::Abs(Sim.wheels[2].omega * Sim.car.wheelRadius) * 3.6)); // спидометр меряет колесо
@@ -156,10 +156,11 @@ void UApexCarModel::Glow(const TCHAR* Slot, float Value)
 	if (UMaterialInstanceDynamic* Material = Slots.FindRef(Slot)) { Material->SetScalarParameterValue(TEXT("Glow"), Value); }
 }
 
-void UApexCarModel::SetHeadlights(bool bOn)
+void UApexCarModel::SetHeadlights(float Level)
 {
-	bLights = bOn;
-	Glow(TEXT("HeadLamp"), bOn ? 14.f : 0.05f);
+	Lights = Level;
+	const bool bOn = Level > 0.5f;
+	Glow(TEXT("HeadLamp"), 0.05f + 14.f * Level);
 	Glow(TEXT("DRL"), bOn ? 3.f : 7.f);
 	Glow(TEXT("Ambient"), bOn ? 2.5f : 0.8f);
 	Glow(TEXT("Cluster"), bOn ? 1.f : 3.f); // днём экраны ярче, ночью не слепят

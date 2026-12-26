@@ -7,6 +7,8 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "CommonInputSubsystem.h"
+#include "CommonInputTypeEnum.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -36,11 +38,18 @@ float AApexController::Value(EApexAction Action) const
 		// Стик делится пополам между «влево» и «вправо», курки работают целиком.
 		const bool bNegative = Action == EApexAction::SteerLeft;
 		const float Half = FMath::Max(0.f, bNegative ? -Axis : Axis);
-		const float Dead = 0.12f;
+		const float Dead = Settings->Prefs.deadzone;
 		Out = FMath::Max(Out, FMath::Clamp((Half - Dead) / (1 - Dead), 0.f, 1.f));
 	}
-	else if (IsInputKeyDown(Pad)) { Out = 1.f; }
+	else if (IsInputKeyDown(Pad) || (Pad == EKeys::Gamepad_FaceButton_Bottom && PadClick())) { Out = 1.f; }
 	return Out;
+}
+
+// Common UI на геймпаде подменяет кнопку A щелчком мыши.
+bool AApexController::PadClick() const
+{
+	const UCommonInputSubsystem* Kind = GetLocalPlayer() ? UCommonInputSubsystem::Get(GetLocalPlayer()) : nullptr;
+	return Kind && Kind->GetCurrentInputType() == ECommonInputType::Gamepad && IsInputKeyDown(EKeys::LeftMouseButton);
 }
 
 bool AApexController::Pressed(EApexAction Action) const
@@ -73,14 +82,16 @@ void AApexController::PlayerTick(float DeltaTime)
 	if (!Settings) { Settings = GetGameInstance()->GetSubsystem<UApexSettings>(); }
 	AApexGameMode* Game = GetWorld()->GetAuthGameMode<AApexGameMode>();
 	AApexHUD* Hud = GetHUD<AApexHUD>();
-	if (!Game || !Game->Player || !Hud) { return; }
+	if (!Game || !Hud || !Settings) { return; }
 
-	if (Rebinding >= 0) { CaptureKey(); return; }
+	const bool bCapture = Rebinding >= 0;
+	Hud->Frame(*this);
+	if (bCapture) { CaptureKey(); return; }
 	if (bPhoto) { DrivePhoto(DeltaTime); return; }
-	if (Hud->IsMenuOpen())
+	if (!Hud->Playing())
 	{
 		Wheel.SetForce(0);
-		Hud->HandleInput(*this);
+		if (Game->Driving() && Game->Player && !Game->IsReplay()) { Game->Player->Input = apex::DriverInput(); Game->Player->Input.handbrake = 1; Game->Player->Input.brake = 1; } // экран результатов: машина останавливается
 		return;
 	}
 	if (Pressed(EApexAction::Pause))
@@ -107,7 +118,7 @@ void AApexController::Drive(AApexGameMode* Game, float DeltaTime)
 	const float StickLook = GetInputAnalogKeyState(EKeys::Gamepad_RightX) * 120.f;
 	if (IsInputKeyDown(EKeys::RightMouseButton)) { Car->LookYaw = FMath::Clamp(Car->LookYaw + MouseX * 3.f, -170.f, 170.f); }
 	else { Car->LookYaw = FMath::FInterpTo(Car->LookYaw, FMath::Abs(StickLook) > 15.f ? StickLook : 0.f, DeltaTime, 6.f); }
-	if (Game->Mode == EApexMode::Benchmark) { return; }
+	if (Game->Kind == apex::EventKind::Benchmark) { return; }
 
 	float Throttle = Value(EApexAction::Throttle), Brake = Value(EApexAction::Brake), Handbrake = Value(EApexAction::Handbrake), Clutch = Value(EApexAction::Clutch);
 	float Target = Value(EApexAction::SteerRight) - Value(EApexAction::SteerLeft);
@@ -239,5 +250,5 @@ void AApexController::DrivePhoto(float DeltaTime)
 	Lens->PostProcessSettings.DepthOfFieldFstop = PhotoAperture;
 	Lens->PostProcessSettings.DepthOfFieldFocalDistance = PhotoFocus;
 	if (WasInputKeyJustPressed(EKeys::T)) { SetPathTracing(!bPathTracing); }
-	if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)) { ConsoleCommand(TEXT("HighResShot 3840x2160")); }
+	if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)) { ConsoleCommand(TEXT("HighResShot 3840x2160")); if (AApexHUD* Hud = GetHUD<AApexHUD>()) { Hud->Say("say.shot", apex::UiSound::Select); } }
 }

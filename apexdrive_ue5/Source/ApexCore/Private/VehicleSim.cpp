@@ -161,6 +161,7 @@ SimOutput VehicleSim::Step(double dt, const DriverInput& raw, const BodyState& b
 	// ESC: сравнивает рыскание с велосипедной моделью, подтормаживает одно колесо и сбрасывает газ.
 	std::array<double, 4> escBrake{};
 	double escThrottle = 1;
+	absActive = escActive = false;
 	if (assists.stability && in.handbrake < 0.1 && speed > 5)
 	{
 		const double yawMax = 0.95 * car.grip * kGravity * std::max(0.3, contacts[2].surfaceGrip) / speed;
@@ -172,6 +173,7 @@ SimOutput VehicleSim::Step(double dt, const DriverInput& raw, const BodyState& b
 		if (excess > 0 && oversteer) escBrake[over > 0 ? 0 : 1] = std::min(1.0, excess * 4) * car.brakeTorque * 0.4;
 		if (oversteer) escThrottle = Clamp(1 - excess * 3, 0.0, 1.0);
 		escThrottle = std::min(escThrottle, Clamp(1 - (std::abs(beta) - 0.09) * 8, 0.0, 1.0));
+		escActive = escBrake[0] + escBrake[1] > 0 || (escThrottle < 0.98 && in.throttle > 0.05);
 	}
 
 	const double ratio = GearRatio();
@@ -238,7 +240,7 @@ SimOutput VehicleSim::Step(double dt, const DriverInput& raw, const BodyState& b
 				drive += Clamp((wheels[other].omega - w.omega) * kWheelInertia / h * 0.2, -350, 350);
 
 			double brake = in.brake * car.brakeTorque * (i < 2 ? brakeBias : 1 - brakeBias) * 0.5;
-			if (assists.abs && std::abs(t[i].vx) > 2 && w.slip * (t[i].vx >= 0 ? 1 : -1) < -kPeakSlip * 1.15) brake *= 0.1;
+			if (assists.abs && std::abs(t[i].vx) > 2 && w.slip * (t[i].vx >= 0 ? 1 : -1) < -kPeakSlip * 1.15 && brake > 0) { brake *= 0.1; absActive = true; }
 			if (i >= 2) brake = std::max(brake, in.handbrake * 3500);
 			brake += escBrake[i];
 			brake += c.rolling * w.load * car.wheelRadius;

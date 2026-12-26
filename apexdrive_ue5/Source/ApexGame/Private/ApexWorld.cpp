@@ -2,6 +2,7 @@
 #include "ApexCommon.h"
 #include "ApexSurface.h"
 #include "Scenery.h"
+#include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -111,7 +112,31 @@ FString AApexWorld::RoadName(const std::string& Id)
 	return Found ? *Found : Key;
 }
 
-void AApexWorld::Build()
+// Состояние сборки между кадрами: счёт идёт в фоне, объекты движка создаёт игровой поток порциями.
+struct AApexWorld::FBuild
+{
+	bool bStarted = false;
+	int32 At = 0;
+	TArray<double> Height;
+	TArray<FLinearColor> Blend; // не Layers: так называется поле AActor
+	std::vector<apex::GroundMesh> Ground;
+	TArray<TPair<int32, TArray<FTransform>>> Groups;
+	int32 Missing = 0, Total = 0;
+};
+
+void AApexWorld::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Job.IsValid()) { Job.Wait(); } // фоновый счёт читает Net
+	Super::EndPlay(Reason);
+}
+
+int32 AApexWorld::BuildSurface()
+{
+	if (!Surface) { Surface = GetWorld()->SpawnActor<AApexSurface>(); if (!Surface) { return -1; } Surface->Init(this); }
+	return 1;
+}
+
+void AApexWorld::SetSky()
 {
 	Fog->SetVolumetricFog(true);
 	Fog->SetVolumetricFogScatteringDistribution(0.55f); // дымка светится против солнца
@@ -124,72 +149,79 @@ void AApexWorld::Build()
 	{
 		Clouds->SetMaterial(Cloud);
 	}
-	BuildTerrain();
-	BuildRoads();
-	Scatter();
-	Surface = GetWorld()->SpawnActor<AApexSurface>();
-	Surface->Init(this);
 }
 
-void AApexWorld::BuildTerrain()
+int32 AApexWorld::BuildTerrain()
 {
-	constexpr int32 Tiles = 20, Quads = 25;
-	constexpr double Cell = apex::RoadNetwork::kHalfSize * 2 / (Tiles * Quads); // 8 м
-	GroundMaterial = ApexUE::MakeMaterial(this, TEXT("M_ApexGround"), FLinearColor(0.055f, 0.095f, 0.025f), 0.95f);
-	WetMaterials.Add(GroundMaterial);
+	static constexpr int32 Tiles = 20, Quads = 25;
+	static constexpr double Cell = apex::RoadNetwork::kHalfSize * 2 / (Tiles * Quads); // 8 м
 	// Высоты считаем один раз с запасом в одну ячейку: общие нормали без швов между плитками.
-	constexpr int32 Side = Tiles * Quads + 3;
-	TArray<double> Height;
-	Height.SetNumUninitialized(Side * Side);
+	static constexpr int32 Side = Tiles * Quads + 3;
 	auto Coord = [](int32 i) { return -apex::RoadNetwork::kHalfSize + (i - 1) * Cell; };
-	TArray<FLinearColor> Blend; // не Layers: так называется поле AActor
-	Blend.SetNumUninitialized(Side * Side);
-	ParallelFor(Side, [&](int32 Y)
+	if (!Work) { Work = std::make_shared<FBuild>(); }
+	FBuild* Data = Work.get();
+	if (!Data->bStarted)
 	{
-		for (int32 X = 0; X < Side; ++X)
+		Data->bStarted = true;
+		SetSky();
+		GroundMaterial = ApexUE::MakeMaterial(this, TEXT("M_ApexGround"), FLinearColor(0.055f, 0.095f, 0.025f), 0.95f);
+		WetMaterials.Add(GroundMaterial);
+		Data->Height.SetNumUninitialized(Side * Side);
+		Data->Blend.SetNumUninitialized(Side * Side);
+		Job = Async(EAsyncExecution::ThreadPool, [this, Data, Coord]
 		{
-			Height[Y * Side + X] = Net.TerrainHeight(Coord(X), Coord(Y));
-			const std::array<double, 4> L = apex::GroundLayers(Net, Coord(X), Coord(Y));
-			Blend[Y * Side + X] = FLinearColor(float(L[0]), float(L[1]), float(L[2]), float(L[3]));
-		}
-	});
-
-	for (int32 TY = 0; TY < Tiles; ++TY)
-	{
-		for (int32 TX = 0; TX < Tiles; ++TX)
-		{
-			TArray<FVector> V, N;
-			TArray<FVector2D> UV;
-			TArray<FLinearColor> Colors;
-			TArray<int32> Tri;
-			for (int32 y = 0; y <= Quads; ++y)
+			ParallelFor(Side, [&](int32 Y)
 			{
-				for (int32 x = 0; x <= Quads; ++x)
+				for (int32 X = 0; X < Side; ++X)
 				{
-					const int32 X = TX * Quads + x + 1, Y = TY * Quads + y + 1;
-					V.Add(FVector(Coord(X), Coord(Y), Height[Y * Side + X]) * 100.0);
-					N.Add(FVector(Height[Y * Side + X - 1] - Height[Y * Side + X + 1], Height[(Y - 1) * Side + X] - Height[(Y + 1) * Side + X], 2 * Cell).GetSafeNormal());
-					UV.Add(FVector2D(Coord(X), Coord(Y))); // метры: размер плитки задаёт материал
-					Colors.Add(Blend[Y * Side + X]);
+					Data->Height[Y * Side + X] = Net.TerrainHeight(Coord(X), Coord(Y));
+					const std::array<double, 4> L = apex::GroundLayers(Net, Coord(X), Coord(Y));
+					Data->Blend[Y * Side + X] = FLinearColor(float(L[0]), float(L[1]), float(L[2]), float(L[3]));
 				}
-			}
-			for (int32 y = 0; y < Quads; ++y)
-			{
-				for (int32 x = 0; x < Quads; ++x)
-				{
-					const int32 A = y * (Quads + 1) + x, B = A + 1, C = A + Quads + 1, D = C + 1;
-					Tri.Append({A, C, B, B, C, D}); // лицом вверх в левой системе UE
-				}
-			}
-			UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
-			Mesh->SetupAttachment(RootComponent);
-			Mesh->SetCollisionProfileName(TEXT("BlockAll"));
-			Mesh->RegisterComponent();
-			Mesh->CreateMeshSection_LinearColor(0, V, Tri, N, UV, Colors, TArray<FProcMeshTangent>(), true);
-			Mesh->SetMaterial(0, GroundMaterial);
-			Meshes.Add(Mesh);
-		}
+			});
+		});
+		return 0;
 	}
+	if (!Job.IsReady()) { return 0; }
+	const TArray<double>& Height = Data->Height;
+	const TArray<FLinearColor>& Blend = Data->Blend;
+	const int32 TY = Data->At++; // ряд плиток за кадр
+	for (int32 TX = 0; TX < Tiles; ++TX)
+	{
+		TArray<FVector> V, N;
+		TArray<FVector2D> UV;
+		TArray<FLinearColor> Colors;
+		TArray<int32> Tri;
+		for (int32 y = 0; y <= Quads; ++y)
+		{
+			for (int32 x = 0; x <= Quads; ++x)
+			{
+				const int32 X = TX * Quads + x + 1, Y = TY * Quads + y + 1;
+				V.Add(FVector(Coord(X), Coord(Y), Height[Y * Side + X]) * 100.0);
+				N.Add(FVector(Height[Y * Side + X - 1] - Height[Y * Side + X + 1], Height[(Y - 1) * Side + X] - Height[(Y + 1) * Side + X], 2 * Cell).GetSafeNormal());
+				UV.Add(FVector2D(Coord(X), Coord(Y))); // метры: размер плитки задаёт материал
+				Colors.Add(Blend[Y * Side + X]);
+			}
+		}
+		for (int32 y = 0; y < Quads; ++y)
+		{
+			for (int32 x = 0; x < Quads; ++x)
+			{
+				const int32 A = y * (Quads + 1) + x, B = A + 1, C = A + Quads + 1, D = C + 1;
+				Tri.Append({A, C, B, B, C, D}); // лицом вверх в левой системе UE
+			}
+		}
+		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
+		Mesh->SetupAttachment(RootComponent);
+		Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+		Mesh->RegisterComponent();
+		Mesh->CreateMeshSection_LinearColor(0, V, Tri, N, UV, Colors, TArray<FProcMeshTangent>(), true);
+		Mesh->SetMaterial(0, GroundMaterial);
+		Meshes.Add(Mesh);
+	}
+	if (Data->At < Tiles) { return 0; }
+	Work.reset();
+	return 1;
 }
 
 void AApexWorld::AddGround(const apex::GroundMesh& Data, UMaterialInstanceDynamic* Material, bool bRoad)
@@ -223,43 +255,60 @@ void AApexWorld::AddGround(const apex::GroundMesh& Data, UMaterialInstanceDynami
 	Meshes.Add(Mesh);
 }
 
-void AApexWorld::BuildRoads()
+int32 AApexWorld::BuildRoads()
 {
-	RoadMaterial = ApexUE::MakeMaterial(this, TEXT("M_ApexRoad"), FLinearColor(0.028f, 0.028f, 0.030f), 0.82f);
-	WetMaterials.Add(RoadMaterial);
-	const bool bRealRail = FPackageName::DoesPackageExist(TEXT("/Game/Env/SM_Rail_0"));
-	UHierarchicalInstancedStaticMeshComponent* Rails = MakeInstances(TEXT("/Game/Env/SM_Rail_0"), TEXT("/Engine/BasicShapes/Cube.Cube"), FLinearColor(0.45f, 0.46f, 0.48f), true, 0);
-
 	const int32 Num = int32(Net.Roads().size());
-	std::vector<apex::GroundMesh> Built(Num * 3); // полотно и две обочины
-	ParallelFor(Num * 3, [&](int32 i) { Built[i] = i % 3 == 0 ? apex::BuildRoadMesh(Net, i / 3) : apex::BuildVergeMesh(Net, i / 3, i % 3 == 1 ? -1 : 1); });
-	for (int32 i = 0; i < Num * 3; ++i) { AddGround(Built[i], i % 3 == 0 ? RoadMaterial : GroundMaterial, i % 3 == 0); }
-
-	for (int32 r = 0; r < Num; ++r)
+	if (!Work) { Work = std::make_shared<FBuild>(); }
+	FBuild* Data = Work.get();
+	if (!Data->bStarted)
 	{
-		const apex::Road& Road = Net.Roads()[r];
-		const int32 Spans = int32(Road.samples.size()) - (Road.closed ? 0 : 1);
-		const double Half = Road.width * 0.5;
-		// Отбойники на внешней стороне поворотов, кроме мест съездов.
-		TArray<FTransform> Rail;
-		for (int32 i = 0; i < Spans; i += 2)
+		Data->bStarted = true;
+		RoadMaterial = ApexUE::MakeMaterial(this, TEXT("M_ApexRoad"), FLinearColor(0.028f, 0.028f, 0.030f), 0.82f);
+		WetMaterials.Add(RoadMaterial);
+		Rails = MakeInstances(TEXT("/Game/Env/SM_Rail_0"), TEXT("/Engine/BasicShapes/Cube.Cube"), FLinearColor(0.45f, 0.46f, 0.48f), true, 0);
+		if (!Rails) { return -1; }
+		Data->Ground.resize(size_t(Num) * 3); // полотно и две обочины
+		Job = Async(EAsyncExecution::ThreadPool, [this, Data, Num]
 		{
-			const apex::RoadSample& P = Road.samples[i];
-			if (FMath::Abs(P.curvature) < 0.004) { continue; }
-			const double L = (P.curvature > 0 ? -1 : 1) * (Half + 2.2);
-			const double X = P.x - FMath::Sin(P.heading) * L, Y = P.y + FMath::Cos(P.heading) * L;
-			bool bJunction = false;
-			for (int32 o = 0; o < Num && !bJunction; ++o)
-			{
-				const apex::RoadHit Hit = Net.Nearest(X, Y, o);
-				bJunction = Hit.road >= 0 && Hit.distance < Net.Roads()[o].width * 0.5 + (o == r ? 1.5 : 2.0);
-			}
-			if (bJunction) { continue; }
-			const double Length = Road.step * 2.1; // модель длиной 4 м, запасной куб — 1 м
-			Rail.Add(FTransform(FRotator(0, FMath::RadiansToDegrees(P.heading), 0), FVector(X, Y, Net.TerrainHeight(X, Y) + (bRealRail ? 0.0 : 0.45)) * 100.0, bRealRail ? FVector(Length / 4, P.curvature > 0 ? 1 : -1, 1) : FVector(Length, 0.12, 0.7)));
-		}
-		Rails->AddInstances(Rail, false, true);
+			ParallelFor(Num * 3, [&](int32 i) { Data->Ground[i] = i % 3 == 0 ? apex::BuildRoadMesh(Net, i / 3) : apex::BuildVergeMesh(Net, i / 3, i % 3 == 1 ? -1 : 1); });
+		});
+		return 0;
 	}
+	if (!Job.IsReady()) { return 0; }
+	const int32 i = Data->At++;
+	if (i < Num * 3) { AddGround(Data->Ground[i], i % 3 == 0 ? RoadMaterial : GroundMaterial, i % 3 == 0); return 0; }
+	AddRails(i - Num * 3);
+	if (Data->At < Num * 4) { return 0; }
+	Work.reset();
+	return 1;
+}
+
+// Отбойники на внешней стороне поворотов, кроме мест съездов.
+void AApexWorld::AddRails(int32 r)
+{
+	const int32 Num = int32(Net.Roads().size());
+	const bool bRealRail = FPackageName::DoesPackageExist(TEXT("/Game/Env/SM_Rail_0"));
+	const apex::Road& Road = Net.Roads()[r];
+	const int32 Spans = int32(Road.samples.size()) - (Road.closed ? 0 : 1);
+	const double Half = Road.width * 0.5;
+	TArray<FTransform> Rail;
+	for (int32 i = 0; i < Spans; i += 2)
+	{
+		const apex::RoadSample& P = Road.samples[i];
+		if (FMath::Abs(P.curvature) < 0.004) { continue; }
+		const double L = (P.curvature > 0 ? -1 : 1) * (Half + 2.2);
+		const double X = P.x - FMath::Sin(P.heading) * L, Y = P.y + FMath::Cos(P.heading) * L;
+		bool bJunction = false;
+		for (int32 o = 0; o < Num && !bJunction; ++o)
+		{
+			const apex::RoadHit Hit = Net.Nearest(X, Y, o);
+			bJunction = Hit.road >= 0 && Hit.distance < Net.Roads()[o].width * 0.5 + (o == r ? 1.5 : 2.0);
+		}
+		if (bJunction) { continue; }
+		const double Length = Road.step * 2.1; // модель длиной 4 м, запасной куб — 1 м
+		Rail.Add(FTransform(FRotator(0, FMath::RadiansToDegrees(P.heading), 0), FVector(X, Y, Net.TerrainHeight(X, Y) + (bRealRail ? 0.0 : 0.45)) * 100.0, bRealRail ? FVector(Length / 4, P.curvature > 0 ? 1 : -1, 1) : FVector(Length, 0.12, 0.7)));
+	}
+	Rails->AddInstances(Rail, false, true);
 }
 
 UHierarchicalInstancedStaticMeshComponent* AApexWorld::MakeInstances(const FString& CustomPath, const TCHAR* EngineMesh, const FLinearColor& Color, bool bCollide, double CullMeters)
@@ -287,7 +336,43 @@ UHierarchicalInstancedStaticMeshComponent* AApexWorld::MakeInstances(const FStri
 	return Out;
 }
 
-void AApexWorld::Scatter()
+int32 AApexWorld::Scatter()
+{
+	if (!Work) { Work = std::make_shared<FBuild>(); }
+	FBuild* Data = Work.get();
+	if (!Data->bStarted)
+	{
+		Data->bStarted = true;
+		Job = Async(EAsyncExecution::ThreadPool, [this, Data]
+		{
+			TMap<int32, TArray<FTransform>> Sorted;
+			const std::vector<apex::SceneryItem> Items = apex::BuildScenery(Net);
+			for (const apex::SceneryItem& I : Items)
+			{
+				const bool bRun = I.prop == apex::Prop::Wall || I.prop == apex::Prop::Fence; // у оград масштаб только вдоль
+				const FVector Scale = bRun ? FVector(I.scale, 1, 1) : FVector(I.scale, I.scale, I.scale * I.height);
+				Sorted.FindOrAdd(int32(I.prop) * 16 + I.variant).Add(FTransform(FRotator(FMath::RadiansToDegrees(I.pitch), FMath::RadiansToDegrees(I.yaw), 0), FVector(I.x, I.y, I.z) * 100.0, Scale));
+			}
+			for (TPair<int32, TArray<FTransform>>& Group : Sorted) { Data->Groups.Add(TPair<int32, TArray<FTransform>>(Group.Key, MoveTemp(Group.Value))); }
+			Data->Total = int32(Items.size());
+		});
+		return 0;
+	}
+	if (!Job.IsReady()) { return 0; }
+	if (Data->At < Data->Groups.Num()) // один вид предметов за кадр
+	{
+		TPair<int32, TArray<FTransform>>& Group = Data->Groups[Data->At++];
+		AddProps(Group.Key, Group.Value);
+		return 0;
+	}
+	UE_LOG(LogApex, Display, TEXT("World: %d objects in %d groups"), Data->Total, Data->Groups.Num());
+	if (Data->Missing > 0) { UE_LOG(LogApex, Warning, TEXT("%d environment models are not imported, see SourceArt/README.md"), Data->Missing); }
+	const bool bAny = Data->Total > 0;
+	Work.reset();
+	return bAny ? 1 : -1;
+}
+
+void AApexWorld::AddProps(int32 Key, TArray<FTransform>& Places)
 {
 	struct FLookup { const TCHAR* Shape; FLinearColor Color; FVector Size; bool bCollide; double Cull; }; // Size — запасная фигура, м
 	static const TCHAR* Cube = TEXT("/Engine/BasicShapes/Cube.Cube");
@@ -299,42 +384,28 @@ void AApexWorld::Scatter()
 		{Cube, Masonry, FVector(2, 2, 1.4), true, 0}, {nullptr, Masonry, FVector(1), false, 260}, {nullptr, Bark, FVector(1), true, 500},
 		{Cube, Masonry, FVector(6, 12, 6), true, 0}, {Cube, Masonry, FVector(4, 0.6, 1.2), true, 900}, {Cube, Bark, FVector(4, 0.1, 1.2), true, 600}, {nullptr, Leaf, FVector(1), false, 120}, {Cube, Masonry, FVector(22, 22, 24), true, 0}};
 
-	TMap<int32, TArray<FTransform>> Groups;
-	const std::vector<apex::SceneryItem> Items = apex::BuildScenery(Net);
-	for (const apex::SceneryItem& I : Items)
+	const apex::Prop Prop = apex::Prop(Key / 16);
+	const FLookup& Entry = Table[Key / 16];
+	const FString Path = FString::Printf(TEXT("/Game/Env/SM_%s_%d"), UTF8_TO_TCHAR(apex::PropName(Prop)), Key % 16);
+	const bool bReal = FPackageName::DoesPackageExist(Path);
+	Work->Missing += !bReal;
+	UHierarchicalInstancedStaticMeshComponent* Out = MakeInstances(Path, Entry.Shape, Entry.Color, Entry.bCollide, Entry.Cull);
+	if (!Out) { return; }
+	if (!bReal)
 	{
-		const bool bRun = I.prop == apex::Prop::Wall || I.prop == apex::Prop::Fence; // у оград масштаб только вдоль
-		const FVector Scale = bRun ? FVector(I.scale, 1, 1) : FVector(I.scale, I.scale, I.scale * I.height);
-		Groups.FindOrAdd(int32(I.prop) * 16 + I.variant).Add(FTransform(FRotator(FMath::RadiansToDegrees(I.pitch), FMath::RadiansToDegrees(I.yaw), 0), FVector(I.x, I.y, I.z) * 100.0, Scale));
-	}
-	int32 Missing = 0;
-	for (TPair<int32, TArray<FTransform>>& Group : Groups)
-	{
-		const apex::Prop Prop = apex::Prop(Group.Key / 16);
-		const FLookup& Entry = Table[Group.Key / 16];
-		const FString Path = FString::Printf(TEXT("/Game/Env/SM_%s_%d"), UTF8_TO_TCHAR(apex::PropName(Prop)), Group.Key % 16);
-		const bool bReal = FPackageName::DoesPackageExist(Path);
-		Missing += !bReal;
-		UHierarchicalInstancedStaticMeshComponent* Out = MakeInstances(Path, Entry.Shape, Entry.Color, Entry.bCollide, Entry.Cull);
-		if (!Out) { continue; }
-		if (!bReal)
+		if (Prop == apex::Prop::Tree)
 		{
-			if (Prop == apex::Prop::Tree)
-			{
-				TArray<FTransform> Crowns;
-				for (const FTransform& T : Group.Value) { Crowns.Add(FTransform(T.GetRotation(), T.GetLocation() + FVector(0, 0, 700) * T.GetScale3D(), FVector(6, 6, 10) * T.GetScale3D())); }
-				MakeInstances(Path, Cone, Leaf, false, 0)->AddInstances(Crowns, false, true);
-			}
-			for (FTransform& T : Group.Value) // у фигур движка центр посередине
-			{
-				T.SetLocation(T.GetLocation() + FVector(0, 0, Entry.Size.Z * 50));
-				T.SetScale3D(T.GetScale3D() * Entry.Size);
-			}
+			TArray<FTransform> Crowns;
+			for (const FTransform& T : Places) { Crowns.Add(FTransform(T.GetRotation(), T.GetLocation() + FVector(0, 0, 700) * T.GetScale3D(), FVector(6, 6, 10) * T.GetScale3D())); }
+			MakeInstances(Path, Cone, Leaf, false, 0)->AddInstances(Crowns, false, true);
 		}
-		Out->AddInstances(Group.Value, false, true);
+		for (FTransform& T : Places) // у фигур движка центр посередине
+		{
+			T.SetLocation(T.GetLocation() + FVector(0, 0, Entry.Size.Z * 50));
+			T.SetScale3D(T.GetScale3D() * Entry.Size);
+		}
 	}
-	UE_LOG(LogApex, Display, TEXT("World: %d objects in %d groups"), int32(Items.size()), Groups.Num());
-	if (Missing > 0) { UE_LOG(LogApex, Warning, TEXT("%d environment models are not imported, see SourceArt/README.md"), Missing); }
+	Out->AddInstances(Places, false, true);
 }
 
 FTransform AApexWorld::RoadPose(int32 Road, double S, double Lateral, double Height) const

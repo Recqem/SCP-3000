@@ -53,6 +53,7 @@ public:
 	std::array<WheelState, 4> wheels;
 	int gear = 1;           // -1 задний, 0 нейтраль
 	bool stalled = false;
+	bool absActive = false, escActive = false; // сработали на последнем шаге: лампы на приборах
 	double enginePower = 1; // 0.3..1, снижается повреждениями
 
 	static constexpr double kSuspTravel = 0.28;

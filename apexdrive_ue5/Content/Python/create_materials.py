@@ -131,6 +131,15 @@ def surface():
     g.finish()
 
 
+def glow():
+    """Светящиеся панели гаража: Glow в кд/м2."""
+    g = Graph("M_ApexGlow")
+    g.out(g.custom("return Color.rgb * Glow;", F3, {"Color": g.vector("Color", (1, 1, 1, 1)), "Glow": g.scalar("Glow", 500.0)}), MP.MP_EMISSIVE_COLOR)
+    g.out(g.vector("Base", (0, 0, 0, 1)), MP.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", 0.5), MP.MP_ROUGHNESS)
+    g.finish()
+
+
 def layers(g, table):
     """Наборы C/N/ORM для слоёв; семплеры общие, иначе их не хватит (предел 16)."""
     return {k: {kind: sample(g, texture(name, kind, ENVTEX), kind, size, shared=True) for kind in ("C", "N", "ORM")} for k, (name, size) in table.items()}
@@ -432,6 +441,7 @@ def water():
 
 
 surface()
+glow()
 road()
 ground()
 mist("M_ApexSpray", (0.72, 0.76, 0.80, 1), 0.8)

@@ -129,16 +129,7 @@ void UApexSettings::ApplyGraphics()
 {
 	std::vector<std::string> Keys8;
 	Graphics = apex::Validate(Graphics, Caps, &Keys8);
-	Notes.Reset();
-	for (const std::string& Key : Keys8)
-	{
-		const FString K = UTF8_TO_TCHAR(Key.c_str());
-		if (K == TEXT("rt_unsupported")) { Notes.Add(TEXT("Трассировка лучей не поддерживается: включён программный Lumen")); }
-		else if (K == TEXT("upscaler_unavailable")) { Notes.Add(TEXT("Плагин апскейлера не установлен: используется TSR")); }
-		else if (K == TEXT("framegen_unavailable")) { Notes.Add(TEXT("Генерация кадров недоступна")); }
-		else if (K == TEXT("hdr_unavailable")) { Notes.Add(TEXT("Монитор не поддерживает HDR")); }
-		else { Notes.Add(TEXT("Текстуры снижены: мало видеопамяти")); }
-	}
+	Notes = Keys8;
 #if PLATFORM_ANDROID
 	// Мобильный рендер настраивается в Config/Android; Lumen, Nanite и трассировка там не используются.
 	for (const TCHAR* Group : {TEXT("sg.ViewDistanceQuality"), TEXT("sg.ShadowQuality"), TEXT("sg.TextureQuality"), TEXT("sg.EffectsQuality"), TEXT("sg.PostProcessQuality"), TEXT("sg.FoliageQuality")})
@@ -223,13 +214,7 @@ bool UApexSettings::Rebind(EApexAction Action, const FKey& Key)
 	return true;
 }
 
-FString UApexSettings::ActionName(EApexAction Action)
-{
-	static const TCHAR* Names[] = {TEXT("Газ"), TEXT("Тормоз / назад"), TEXT("Руль влево"), TEXT("Руль вправо"), TEXT("Ручник"), TEXT("Сцепление"),
-		TEXT("Передача вверх"), TEXT("Передача вниз"), TEXT("Камера"), TEXT("Взгляд назад"), TEXT("Вернуть на дорогу"), TEXT("Фары"), TEXT("Фоторежим"), TEXT("Повтор"), TEXT("Пауза"), TEXT("Двери, капот, багажник")};
-	static_assert(UE_ARRAY_COUNT(Names) == int32(EApexAction::Count));
-	return Names[int32(Action)];
-}
+static_assert(int32(EApexAction::Count) == 16, "строки action.0..15 в Content/UI/Text и список в ApexCore/Ui");
 
 void UApexSettings::Save() const
 {
@@ -259,6 +244,14 @@ void UApexSettings::Save() const
 	Data->Assists = {Assists.automatic, Assists.abs, Assists.tractionControl, Assists.autoClutch, Assists.stability};
 	Data->FfbStrength = FfbStrength;
 	Data->bInvertWheelForce = bInvertWheelForce;
+	const apex::ui::Prefs& P = Prefs;
+	Data->Sliders = {P.master, P.music, P.car, P.effects, P.uiScale, P.deadzone};
+	Data->Switches = {P.english, P.mph, P.hud, P.minimap, P.performance, P.motion, P.glass, P.started};
+	Data->Traffic = P.traffic;
+	Data->LoadingArt = P.loadingArt;
+	Data->LastRoad = UTF8_TO_TCHAR(P.lastRoad.c_str());
+	Data->LastS = P.lastS;
+	for (int Stars : Career.stars) { Data->CareerStars.Add(Stars); }
 	if (!UGameplayStatics::SaveGameToSlot(Data, GSlot, 0)) { UE_LOG(LogApex, Error, TEXT("Failed to write save game")); }
 }
 
@@ -319,5 +312,22 @@ bool UApexSettings::Load()
 	}
 	FfbStrength = FMath::Clamp(Data->FfbStrength, 0.f, 1.f);
 	bInvertWheelForce = Data->bInvertWheelForce;
+	apex::ui::Prefs& P = Prefs;
+	if (Data->Sliders.Num() == 6)
+	{
+		P.master = FMath::Clamp(Data->Sliders[0], 0.f, 1.f); P.music = FMath::Clamp(Data->Sliders[1], 0.f, 1.f); P.car = FMath::Clamp(Data->Sliders[2], 0.f, 1.f);
+		P.effects = FMath::Clamp(Data->Sliders[3], 0.f, 1.f); P.uiScale = FMath::Clamp(Data->Sliders[4], 0.7f, 1.4f); P.deadzone = FMath::Clamp(Data->Sliders[5], 0.f, 0.5f);
+	}
+	if (Data->Switches.Num() == 8)
+	{
+		P.english = Data->Switches[0]; P.mph = Data->Switches[1]; P.hud = Data->Switches[2]; P.minimap = Data->Switches[3];
+		P.performance = Data->Switches[4]; P.motion = Data->Switches[5]; P.glass = Data->Switches[6]; P.started = Data->Switches[7];
+	}
+	else { P.started = Profile.xp > 0; } // сохранение прошлой версии
+	P.traffic = FMath::Clamp(Data->Traffic, 0, 120);
+	P.loadingArt = FMath::Max(0, Data->LoadingArt);
+	if (!Data->LastRoad.IsEmpty()) { P.lastRoad = TCHAR_TO_UTF8(*Data->LastRoad); P.lastS = Data->LastS; }
+	Career.stars.clear();
+	for (int32 Stars : Data->CareerStars) { Career.stars.push_back(FMath::Clamp(Stars, 0, 3)); }
 	return true;
 }

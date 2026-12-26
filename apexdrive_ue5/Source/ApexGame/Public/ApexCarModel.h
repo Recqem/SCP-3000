@@ -24,9 +24,10 @@ public:
 	void Load(const apex::CarSpec& Car, const std::string& WheelSet, UMaterialInstanceDynamic* Paint);
 	void Pose(const apex::VehicleSim& Sim, float Throttle, float Brake, float DeltaSeconds);
 	void SetLook(const apex::DirtModel& Dirt, float Rain);
-	void SetHeadlights(bool bOn);
+	void SetHeadlights(float Level); // 0..1
 	void ToggleDoors() { bOpen = !bOpen; }
 	void CloseDoors() { bOpen = false; }
+	bool DoorsOpen() const { return bOpen; }
 	void DrawMirrors(); // одно зеркало за кадр; звать только при виде из салона
 
 	bool HasBody() const { return bBody; }
@@ -51,7 +52,8 @@ private:
 
 	const apex::CarRig* Rig = nullptr;
 	std::string Loaded, LoadedWheels;
-	bool bBody = false, bWheels = false, bOpen = false, bLights = false;
+	bool bBody = false, bWheels = false, bOpen = false;
+	float Lights = 0;
 	float Opened = 0;
 	double WheelScale = 1;
 	int32 NextMirror = 0;

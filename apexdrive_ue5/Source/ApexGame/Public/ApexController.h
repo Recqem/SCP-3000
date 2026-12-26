@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "CoreMinimal.h"
 #include "ApexSettings.h"
 #include "ApexWheel.h"
@@ -20,6 +20,7 @@ public:
 	void TogglePhoto();
 	void BeginRebind(EApexAction Action) { Rebinding = int32(Action); }
 	bool IsRebinding() const { return Rebinding >= 0; }
+	int32 RebindingAction() const { return Rebinding; }
 
 	FApexWheel Wheel;
 	bool bPhoto = false;
@@ -28,6 +29,7 @@ public:
 private:
 	float Value(EApexAction Action) const;  // 0..1
 	bool Pressed(EApexAction Action) const;
+	bool PadClick() const;
 	void Drive(AApexGameMode* Game, float DeltaTime);
 	void DrivePhoto(float DeltaTime);
 	void SetPathTracing(bool bOn);
