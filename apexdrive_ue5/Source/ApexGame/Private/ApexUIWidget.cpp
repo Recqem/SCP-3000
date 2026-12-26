@@ -11,6 +11,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "ImageUtils.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeLock.h"
@@ -21,6 +22,9 @@
 #include "Styling/SlateBrush.h"
 
 namespace ui = apex::ui;
+
+// В движке не проверено, в каком пространстве Slate ждёт байты цвета вершин. Если панели темнее или светлее макета, переключите в консоли.
+static TAutoConsoleVariable<int32> CVarUiLinear(TEXT("apex.UiLinearVertexColor"), 1, TEXT("1: linear bytes in Slate vertices, 0: sRGB bytes"));
 
 struct FApexFonts { TSharedPtr<const FCompositeFont> Face[3]; };
 
@@ -131,6 +135,12 @@ static FColor ToByte(const ui::Color& C)
 	return FColor(Byte(C.r), Byte(C.g), Byte(C.b), Byte(C.a));
 }
 
+static FColor ToVertex(const ui::Color& C)
+{
+	const FColor Bytes = ToByte(C);
+	return CVarUiLinear.GetValueOnGameThread() ? FLinearColor::FromSRGBColor(Bytes).ToFColor(false) : Bytes;
+}
+
 int32 UApexUIWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
@@ -173,7 +183,7 @@ int32 UApexUIWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 			for (int32 i = Command.first; i < Command.first + Command.count; ++i) { Low = FMath::Min(Low, int32(List.indices[i])); High = FMath::Max(High, int32(List.indices[i])); }
 			if (High < Low) { continue; }
 			Vertices.Reserve(High - Low + 1);
-			for (int32 i = Low; i <= High; ++i) { const ui::Vertex& V = List.vertices[i]; Vertices.Add(Point(V.x, V.y, 0.5f, 0.5f, ToByte(V.color))); }
+			for (int32 i = Low; i <= High; ++i) { const ui::Vertex& V = List.vertices[i]; Vertices.Add(Point(V.x, V.y, 0.5f, 0.5f, ToVertex(V.color))); }
 			Indexes.Reserve(Command.count);
 			for (int32 i = Command.first; i < Command.first + Command.count; ++i) { Indexes.Add(SlateIndex(List.indices[i] - Low)); }
 			FSlateDrawElement::MakeCustomVerts(OutDrawElements, ++Layer, Plain, Vertices, Indexes, nullptr, 0, 0);
@@ -184,7 +194,7 @@ int32 UApexUIWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 			if (!Texture || !*Texture) { continue; } // догрузится в следующих кадрах
 			const ui::Rect& R = Command.rect;
 			const ui::Rect& T = Command.uv;
-			const FColor Tint = ToByte(Command.color);
+			const FColor Tint = ToVertex(Command.color);
 			Vertices = {Point(R.x, R.y, T.x, T.y, Tint), Point(R.Right(), R.y, T.Right(), T.y, Tint), Point(R.Right(), R.Bottom(), T.Right(), T.Bottom(), Tint), Point(R.x, R.Bottom(), T.x, T.Bottom(), Tint)};
 			Indexes = {0, 1, 2, 0, 2, 3};
 			FSlateDrawElement::MakeCustomVerts(OutDrawElements, ++Layer, Handle(*Texture), Vertices, Indexes, nullptr, 0, 0);
