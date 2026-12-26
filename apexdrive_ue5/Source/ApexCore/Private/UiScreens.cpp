@@ -210,7 +210,7 @@ void Ui::DrawGarage()
 	auto put = [&](const char* id, const std::string& label, Icon icon, bool primary = false, bool enabled = true) { const bool c = Button(std::string("garage.") + id, {L, y, bw, bh}, label, icon, primary, enabled); y += step; return c; };
 	if (put("drive", Tr("garage.drive"), Icon::Play, true)) { roam = EventSetup(); Launch(roam); return; }
 	if (put("doors", Tr(v->doors ? "garage.close" : "garage.open"), Icon::Door, false, body)) host.ToggleDoors();
-	if (put("seat", Tr("garage.seat"), Icon::Seat, false, body)) { orbit.inside = true; orbit.yaw = orbit.yawGoal = 0; orbit.pitch = orbit.pitchGoal = 4; host.Play(UiSound::Whoosh); }
+	if (put("seat", Tr("garage.seat"), Icon::Seat, false, body)) { orbit.inside = true; orbit.yaw = orbit.yawGoal = 0; orbit.pitch = orbit.pitchGoal = 17; host.Play(UiSound::Whoosh); }
 	if (put("engine", Tr(v->engine ? "garage.stop" : "garage.start"), Icon::Engine)) host.ToggleEngine();
 	if (put("lights", Tr(v->lights ? "garage.lightsoff" : "garage.lightson"), Icon::Light)) host.SetLights(!v->lights);
 	if (put("paint", Tr("garage.paint"), Icon::Paint)) { history.push_back(Screen::Garage); Open(Screen::Paint); }

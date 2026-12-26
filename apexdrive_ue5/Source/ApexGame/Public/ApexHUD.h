@@ -7,6 +7,7 @@
 
 class AApexController;
 class ACameraActor;
+class UPointLightComponent;
 class UApexUIAudio;
 class UApexUIWidget;
 class FApexBridge;
@@ -36,6 +37,7 @@ private:
 	UPROPERTY() TObjectPtr<UApexUIWidget> Widget;
 	UPROPERTY() TObjectPtr<UApexUIAudio> Sounds;
 	UPROPERTY() TObjectPtr<ACameraActor> StageCamera;
+	UPROPERTY() TObjectPtr<UPointLightComponent> Dome; // плафон салона
 	std::shared_ptr<FApexBridge> Bridge;
 	bool bContent = false, bStageView = false, bMenuPause = false, bMusic = false;
 	double Stamp = 0;

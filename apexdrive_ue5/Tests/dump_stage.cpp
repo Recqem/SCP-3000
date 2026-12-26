@@ -1,4 +1,4 @@
-﻿// Гараж и ракурсы меню в JSON для SourceArt/blender/ui: dump_stage <файл>
+// Гараж и ракурсы меню в JSON для SourceArt/blender/ui: dump_stage <файл>
 #include "CarRig.h"
 #include "Stage.h"
 #include <cstdio>
@@ -25,8 +25,8 @@ int main(int argc, char** argv)
 	const CarSpec& car = *FindCar("m5f90");
 	for (int i = 0; i < kShots; ++i) pose(("menu" + std::to_string(i)).c_str(), MenuShot(kShotSeconds * (i + .4), car));
 	Orbit o;
-	auto orbit = [&](const char* name, double yaw, double pitch, double dist, double shift, bool inside) { o.yaw = yaw; o.pitch = pitch; o.distance = dist; o.inside = inside; CameraPose p = OrbitShot(o, car, {.12, -.37, 1.12}); if (!inside) p.shift = shift; pose(name, p); };
-	orbit("garage", 35, 8, 6.2, .03, false); orbit("garage_side", 48, 9, 6.0, .17, false); orbit("showroom", 32, 7, 6.2, .20, false); orbit("open", 40, 14, 6.6, .03, false); orbit("interior", 0, 4, 6, 0, true); orbit("art", 28, 5, 6.0, 0, false);
+	auto orbit = [&](const char* name, double yaw, double pitch, double dist, double shift, bool inside) { o.yaw = yaw; o.pitch = pitch; o.distance = dist; o.inside = inside; CameraPose p = OrbitShot(o, car, FindRig(car.id)->eye); if (!inside) p.shift = shift; pose(name, p); };
+	orbit("garage", 35, 8, 6.2, .03, false); orbit("garage_side", 48, 9, 6.0, .17, false); orbit("showroom", 32, 7, 6.2, .20, false); orbit("open", 40, 14, 6.6, .03, false); orbit("interior", 0, 17, 6, 0, true); orbit("art", 28, 5, 6.0, 0, false);
 	std::fprintf(f, "}}\n");
 	std::fclose(f);
 }

@@ -44,9 +44,9 @@ CameraPose OrbitShot(const Orbit& o, const CarSpec& car, const Vec3& driverEye)
 	const double a = o.yaw * kPi / 180, e = o.pitch * kPi / 180;
 	if (o.inside)
 	{
-		p.eye = driverEye;
-		p.target = driverEye + Vec3{std::cos(a) * std::cos(e), std::sin(a) * std::cos(e), -std::sin(e)};
-		p.fov = 78; p.focus = .8;
+		p.eye = driverEye + Vec3{-.05, 0, .01}; // чуть дальше от руля, чем в езде: видно всю панель
+		p.target = p.eye + Vec3{std::cos(a) * std::cos(e), std::sin(a) * std::cos(e), -std::sin(e)};
+		p.fov = 84; p.focus = .9;
 		return p;
 	}
 	const Vec3 at{0, 0, car.height * .45};

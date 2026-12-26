@@ -10,6 +10,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "CommonInputSubsystem.h"
+#include "Components/PointLightComponent.h"
 #include "CommonInputTypeEnum.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -342,6 +343,19 @@ void AApexHUD::Aim(AApexController& Controller, bool bStage)
 	}
 	if (!StageCamera) { StageCamera = GetWorld()->SpawnActor<ACameraActor>(); }
 	if (!StageCamera) { return; }
+	if (!Dome)
+	{
+		Dome = NewObject<UPointLightComponent>(StageCamera);
+		Dome->SetupAttachment(StageCamera->GetCameraComponent());
+		Dome->SetRelativeLocation(FVector(10, 35, 12)); // над подлокотником
+		Dome->SetIntensityUnits(ELightUnits::Lumens);
+		Dome->SetIntensity(90.f);
+		Dome->SetAttenuationRadius(260.f);
+		Dome->SetLightColor(FLinearColor(1.f, 0.93f, 0.82f));
+		Dome->SetCastShadows(false);
+		Dome->RegisterComponent();
+	}
+	Dome->SetVisibility(Bridge->Screens.orbit.inside);
 	const apex::CameraPose Pose = Bridge->Screens.Camera(Car->Sim.car, ApexUE::ToM(Car->DriverEye()));
 	const FTransform Ground = Car->GroundFrame();
 	const FVector Eye = Ground.TransformPositionNoScale(ApexUE::ToCm(Pose.eye)), Target = Ground.TransformPositionNoScale(ApexUE::ToCm(Pose.target));

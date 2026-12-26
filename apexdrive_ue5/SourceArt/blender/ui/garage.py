@@ -108,6 +108,8 @@ else:
         k = [float(q) for q in O["inside"].split(",")]
         d = [a - b for a, b in zip(pose["target"], pose["eye"])]
         pose = dict(pose, eye=k, target=[a + b for a, b in zip(k, d)])
+    if view == "interior":  # плафон: в игре его ставит AApexHUD::Aim
+        area(flip(pose["eye"]) + Vector((.1, -.35, .12)), flip(pose["eye"]) + Vector((.9, -.35, -.6)), (.5, .5), 7, (1, .95, .88))
 S.view_settings.view_transform, S.view_settings.look, S.view_settings.exposure = "AgX", "AgX - Medium High Contrast", O["exposure"]
 cam = bpy.data.cameras.new("Cam")
 cam.sensor_width, cam.lens, cam.clip_start, cam.shift_x = 36, 18 / math.tan(math.radians(pose["fov"] / 2)), .03, -pose["shift"]
