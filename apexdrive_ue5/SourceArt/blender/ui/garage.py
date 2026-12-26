@@ -1,7 +1,7 @@
 """Рендеры гаража и портретов машин для интерфейса. Это Blender (Cycles), не снимок игры.
 
 garage.py <stage.json из Tests/dump_stage> <ракурс> <папка FBX машины> <кадр.png> [ключ=значение …]
-Ракурс — имя из stage.json, "card" — машина на прозрачном фоне для карточки. Ключи: w, h, samples, open (двери, капот, багажник), paint=r,g,b, exposure, fstop, inside=x,y,z
+Ракурс — имя из stage.json, "card" — машина на прозрачном фоне для карточки. Ключи: w, h, samples, open (двери, капот, багажник), paint=r,g,b, exposure, fstop, inside=x,y,z; для карточки fov и lift (для высоких машин: fov=36 lift=.2)
 """
 import json
 import math
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import materials  # noqa: E402
 
 stage, view, folder, target = sys.argv[1:5]
-O = dict(w=1280, h=720, samples=32, open=0, paint="", exposure=0, fstop=0, inside="", beams=0)
+O = dict(w=1280, h=720, samples=32, open=0, paint="", exposure=0, fstop=0, inside="", beams=0, fov=33, lift=0)
 O.update((k, v if k in ("paint", "inside") else float(v)) for k, v in (a.split("=", 1) for a in sys.argv[5:]))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
@@ -100,7 +100,7 @@ if view == "card":
     area((6, 4, 1.8), (0, 0, .7), (3.5, 1.0), 300, (.92, .96, 1))
     area((-5, 5, 2.6), (0, 0, .6), (4, 1.0), 260, (.55, .85, 1))
     area((0, -6, 2.5), (0, 0, .7), (6, 1.0), 220, (1, .62, .35))
-    pose = dict(eye=[7.9, -5.0, 1.55], target=[0, 0, .62], fov=33, shift=0)
+    pose = dict(eye=[7.9, -5.0, 1.55], target=[0, 0, .62 + O["lift"]], fov=O["fov"], shift=0)
 else:
     room()
     pose = D["poses"][view]
