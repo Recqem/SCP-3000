@@ -486,7 +486,7 @@ void Ui::DrawShowroom()
 	const bool picked = std::find(compare.begin(), compare.end(), car.id) != compare.end();
 	if (Button("shop.compare", {px, y, 440, 56}, Tr(picked ? "shop.uncompare" : "shop.compare"), Icon::Compare, false, true, Format("%d / 3", static_cast<int>(compare.size()))))
 	{
-		if (picked) std::erase(compare, car.id); else { if (compare.size() >= 3) compare.erase(compare.begin()); compare.push_back(car.id); }
+		if (picked) compare.erase(std::remove(compare.begin(), compare.end(), car.id), compare.end()); else { if (compare.size() >= 3) compare.erase(compare.begin()); compare.push_back(car.id); }
 	}
 	y += 66;
 	if (Button("shop.show", {px, y, 440, 56}, Tr("shop.showcompare"), Icon::Compare, false, compare.size() >= 2)) { history.push_back(Screen::Showroom); Open(Screen::Compare); }
@@ -528,7 +528,7 @@ void Ui::DrawCompare()
 		if (Button("compare." + id, {r.x + 28, r.Bottom() - 70, w - 56, 50}, Tr("shop.uncompare"), Icon::Exit)) drop = id;
 		x += w + 24;
 	}
-	if (!drop.empty()) { std::erase(compare, drop); if (compare.empty()) Back(); }
+	if (!drop.empty()) { compare.erase(std::remove(compare.begin(), compare.end(), drop), compare.end()); if (compare.empty()) Back(); }
 	Footer();
 }
 

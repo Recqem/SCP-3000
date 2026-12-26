@@ -643,7 +643,7 @@ void Ui::DrawToasts()
 		y += 64;
 	}
 	paint.alpha = 1;
-	std::erase_if(toasts, [](const ToastItem& t) { return t.left <= 0; });
+	toasts.erase(std::remove_if(toasts.begin(), toasts.end(), [](const ToastItem& t) { return t.left <= 0; }), toasts.end());
 }
 
 // Покупка: полосы сходятся, вспышка, имя машины.

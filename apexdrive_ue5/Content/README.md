@@ -11,6 +11,7 @@
 | `/Game/Env/SM_<Вид>_<номер>` | окружение: Tree 0–5, Sapling 0, Bush 0–3, Fern 0–3, Grass 0–4, Rock 0–5, Stone 0–6, Log 0–1, House 0–2, Wall 0–1, Fence 0, LeafPile 0–1, Block 0–3, Rail 0 | `import_env.py` |
 | `/Game/Env/SM_Traffic_<id>` | машины трафика одним мешем, начало координат на дороге | `import_env.py` |
 | `/Game/Env/Textures/T_*` | текстуры окружения | `import_env.py` |
+| `Content/UI/Fonts`, `Text`, `Load`, `Cars` | шрифты Exo 2 (лицензия OFL), строки ru и en, картинки загрузки, карточки машин. Обычные файлы, не ассеты: импортировать их в редакторе не нужно | в репозитории |
 | `/Game/FX/NS_Spray` | брызги Niagara, необязательно; параметры `User.Amount`, `User.Speed` | вручную |
 
 `<id>`: vulpe, falcon, taur, supra, m4, rs7, amggt, gtr, p911, huracan, hyperion, m5f90, rs6c8, e63s.
